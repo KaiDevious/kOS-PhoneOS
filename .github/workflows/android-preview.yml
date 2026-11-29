@@ -67,7 +67,7 @@ jobs:
   publish-appetize-preview:
     name: Publish browser-playable Android preview
     needs: build-debug-apk
-    if: github.event_name != 'pull_request' && vars.APPETIZE_PREVIEW_ENABLED == 'true'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Download built APK
@@ -75,6 +75,15 @@ jobs:
         with:
           name: kos-phoneos-debug-apk
           path: dist
+
+      - name: Check Appetize token is configured
+        env:
+          APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
+        run: |
+          if [ -z "$APPETIZE_API_TOKEN" ]; then
+            echo "::error::Missing APPETIZE_API_TOKEN. Add it under Settings > Secrets and variables > Actions > Repository secrets."
+            exit 1
+          fi
 
       - name: Publish APK to Appetize
         id: appetize
