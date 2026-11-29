@@ -6,11 +6,15 @@ android {
     namespace 'dev.kos.phone'
     compileSdk 35
 
+    buildFeatures {
+        buildConfig true
+    }
+
     flavorDimensions += 'target'
 
     productFlavors {
-        emulator { dimension 'target' }
-        physical { dimension 'target' }
+        emulator {\n            dimension 'target'\n            applicationIdSuffix '.emu'\n            versionNameSuffix '-emu'\n        }
+        physical {\n            dimension 'target'\n            applicationIdSuffix '.physical'\n            versionNameSuffix '-physical'\n        }
     }
 
     defaultConfig {
