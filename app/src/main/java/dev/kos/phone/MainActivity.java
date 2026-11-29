@@ -10,6 +10,13 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.Spinner;
+import android.widget.ArrayAdapter;
+import android.animation.ValueAnimator;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.view.animation.LinearInterpolator;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -254,7 +261,7 @@ public class MainActivity extends Activity {
         gap(unlock, 5);
         unlock.addView(label("A more personal PhoneOS experience is on the roadmap.", 12, p.muted, false));
         gap(unlock, 10);
-        unlock.addView(smallButton("Unlock", () -> showMessage("Unlock is planned for a future kOS PhoneOS update. It is not available yet.")));
+        unlock.addView(smallButton("Unlock", () -> showUnlockFlow()));
         card(content, unlock);
 
         sectionTitle(content, "Make it yours", "Four official kOS themes");
@@ -423,6 +430,115 @@ public class MainActivity extends Activity {
         item.addView(title);
         item.setOnClickListener(v -> { page = destination; render(); });
         nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
+    }
+
+
+    private void showUnlockFlow() {
+        if ("emulator".equals(BuildConfig.FLAVOR)) {
+            showEmulatorRootDemo();
+        } else {
+            showPhysicalDeviceSetup();
+        }
+    }
+
+    private void showEmulatorRootDemo() {
+        LinearLayout panel = column();
+        panel.setGravity(Gravity.CENTER);
+        TextView title = label("kOS Unlock · Emulator", 18, p.text, true);
+        title.setGravity(Gravity.CENTER);
+        panel.addView(title);
+        gap(panel, 16);
+        RootRingView ring = new RootRingView();
+        panel.addView(ring, lp(190, 190));
+        gap(panel, 12);
+        TextView status = label("Tap Start to play the rooting animation.", 13, p.muted, false);
+        status.setGravity(Gravity.CENTER);
+        panel.addView(status);
+        new android.app.AlertDialog.Builder(this)
+                .setView(panel)
+                .setPositiveButton("Start", (dialog, which) -> {
+                    status.setText("Rooting your Pixel 9...");
+                    ring.start();
+                })
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private class RootRingView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float angle = 0f;
+        private ValueAnimator animator;
+        RootRingView() { super(MainActivity.this); }
+        void start() {
+            if (animator != null) animator.cancel();
+            animator = ValueAnimator.ofFloat(0f, 360f);
+            animator.setDuration(2200);
+            animator.setRepeatCount(ValueAnimator.INFINITE);
+            animator.setInterpolator(new LinearInterpolator());
+            animator.addUpdateListener(a -> { angle = (float) a.getAnimatedValue(); invalidate(); });
+            animator.start();
+        }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float cx=getWidth()/2f, cy=getHeight()/2f, radius=Math.min(cx,cy)*0.68f;
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(9));
+            paint.setColor(Color.argb(45, p.accent)); canvas.drawCircle(cx,cy,radius,paint);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setColor(p.accent);
+            canvas.drawArc(cx-radius,cy-radius,cx+radius,cy+radius,angle,275,false,paint);
+            paint.setStyle(Paint.Style.FILL); paint.setColor(p.text);
+            paint.setTextAlign(Paint.Align.CENTER); paint.setTextSize(dp(13));
+            canvas.drawText("kOS",cx,cy+dp(5),paint);
+        }
+    }
+
+    private void showPhysicalDeviceSetup() {
+        LinearLayout form = column();
+        form.setPadding(dp(8),dp(8),dp(8),dp(4));
+        form.addView(label("Select your Pixel model", 14, p.text, true));
+        Spinner models = new Spinner(this);
+        String[] choices = {"Pixel 9 Pro", "Pixel 9 Pro XL", "Pixel 10 Pro", "Pixel 10 Pro XL"};
+        models.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, choices));
+        form.addView(models);
+        gap(form, 12);
+        form.addView(label("Android build number", 14, p.text, true));
+        EditText build = new EditText(this);
+        build.setSingleLine(true);
+        build.setHint("e.g. BP1A.250505.005");
+        form.addView(build);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Physical Pixel setup")
+                .setView(form)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Continue", (dialog, which) -> {
+                    String buildNumber = build.getText().toString().trim();
+                    if (buildNumber.isEmpty()) {
+                        showMessage("Enter the Android build number before continuing.");
+                        return;
+                    }
+                    confirmPhysicalStep(0, choices[models.getSelectedItemPosition()], buildNumber);
+                }).show();
+    }
+
+    private void confirmPhysicalStep(int step, String model, String buildNumber) {
+        String[] titles = {
+            "Confirmation 1 of 3 · Device",
+            "Confirmation 2 of 3 · Bootloader",
+            "Confirmation 3 of 3 · Data and risk"
+        };
+        String[] messages = {
+            "You selected " + model + " with build " + buildNumber + ". Confirm this is the exact device and build.",
+            "Bootloader unlocking may require OEM unlocking to be enabled and can erase all user data. Confirm you understand.",
+            "Rooting can reduce device security, trip integrity checks, and make the phone unbootable if the wrong image is used. Back up your data and use only files matching this exact build. Continue to the guided manual steps?"
+        };
+        new android.app.AlertDialog.Builder(this)
+            .setTitle(titles[step]).setMessage(messages[step])
+            .setNegativeButton("Cancel", (d,w) -> showMessage("Unlock setup cancelled. No device changes were made."))
+            .setPositiveButton(step == 2 ? "Continue" : "Confirm", (d,w) -> {
+                if (step < 2) confirmPhysicalStep(step+1, model, buildNumber);
+                else showMessage("Device: " + model + "\\nBuild: " + buildNumber +
+                    "\\n\\nNo rooting has been performed. This app cannot unlock or flash a phone by itself. The next step is to obtain the exact factory image for this build, verify it, then use Google's documented fastboot workflow from a computer. Never flash an image from a different build.");
+            }).show();
     }
 
     private void showMessage(String message) {
