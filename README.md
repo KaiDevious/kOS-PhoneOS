@@ -17,13 +17,25 @@ The quick-control tiles only change the preview's UI state. They do not change A
 
 ## Try it online in a browser
 
-You do not need an Android phone or Android Studio.
+You do not need an Android phone, Android Studio, or an APK download on your Xbox.
 
-1. Open the [kOS-PhoneOS GitHub Actions page](https://github.com/KaiDevious/kOS-PhoneOS/actions).
-2. Open the latest successful **Android preview build** workflow run.
-3. Under **Artifacts**, download `kos-phoneos-debug-apk`. Extract `app-debug.apk` from the downloaded ZIP.
-4. Open [Appetize's upload page](https://appetize.io/upload).
-5. Upload `app-debug.apk`, select an Android emulator, and start the session in your browser.
+### Xbox-friendly automatic preview (one-time setup)
+
+The GitHub Actions workflow can publish the APK directly to Appetize after a successful build. To enable it:
+
+1. Create or sign in to an account at [Appetize](https://appetize.io/).
+2. Get an API token from your Appetize account dashboard.
+3. In this GitHub repository, open **Settings → Secrets and variables → Actions**.
+4. Add a repository **secret** named `APPETIZE_API_TOKEN` and paste the token as its value.
+5. Add a repository **variable** named `APPETIZE_PREVIEW_ENABLED` with the value `true`.
+6. Open [GitHub Actions](https://github.com/KaiDevious/kOS-PhoneOS/actions), select **Android preview build**, and choose **Run workflow** on the `feature/platform-foundation` branch (or push a new commit to that branch).
+7. When the run succeeds, open its **Summary**. The **kOS PhoneOS browser preview** section contains the link to launch the app in your browser.
+
+The token stays in GitHub Secrets and is passed to the Appetize publishing action; do not paste it into source files, workflow logs, or chat. The publish job is skipped on pull-request builds.
+
+### Manual fallback
+
+If automatic publishing is not enabled, the workflow still creates the `kos-phoneos-debug-apk` artifact. That fallback requires downloading and uploading the APK manually, which is not suitable for an Xbox that blocks downloads.
 
 Appetize's free plan currently advertises 30 emulator minutes per month; session limits and availability can change. Appetize runs virtual Android devices, not physical phones. Camera, Bluetooth, and NFC hardware are unavailable there, so this preview deliberately does not depend on them.
 
