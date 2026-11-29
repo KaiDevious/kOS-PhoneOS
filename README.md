@@ -27,11 +27,10 @@ The GitHub Actions workflow can publish the APK directly to Appetize after a suc
 2. Get an API token from your Appetize account dashboard.
 3. In this GitHub repository, open **Settings → Secrets and variables → Actions**.
 4. Add a repository **secret** named `APPETIZE_API_TOKEN` and paste the token as its value.
-5. Add a repository **variable** named `APPETIZE_PREVIEW_ENABLED` with the value `true`.
-6. Open [GitHub Actions](https://github.com/KaiDevious/kOS-PhoneOS/actions), select **Android preview build**, and choose **Run workflow** on the `feature/platform-foundation` branch (or push a new commit to that branch).
-7. When the run succeeds, open its **Summary**. The **kOS PhoneOS browser preview** section contains the link to launch the app in your browser.
+5. Open [GitHub Actions](https://github.com/KaiDevious/kOS-PhoneOS/actions), select **Android preview build**, and choose **Run workflow** on the `feature/platform-foundation` branch (or push a new commit to that branch).
+6. When the run succeeds, open its **Summary**. The **kOS PhoneOS browser preview** section contains the link to launch the app in your browser.
 
-The token stays in GitHub Secrets and is passed to the Appetize publishing action; do not paste it into source files, workflow logs, or chat. The publish job is skipped on pull-request builds.
+The token stays in GitHub Secrets and is passed to the Appetize publishing action; do not paste it into source files, workflow logs, or chat. The publish job runs automatically on branch pushes and manual runs, and is skipped on pull-request builds. If the secret is missing, the job now starts and reports a clear configuration error instead of silently skipping.
 
 ### Manual fallback
 
