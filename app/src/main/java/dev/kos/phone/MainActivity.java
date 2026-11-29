@@ -454,14 +454,16 @@ public class MainActivity extends Activity {
         TextView status = label("Tap Start to play the rooting animation.", 13, p.muted, false);
         status.setGravity(Gravity.CENTER);
         panel.addView(status);
-        new android.app.AlertDialog.Builder(this)
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
                 .setView(panel)
-                .setPositiveButton("Start", (dialog, which) -> {
-                    status.setText("Rooting your Pixel 9...");
-                    ring.start();
-                })
+                .setPositiveButton("Start", null)
                 .setNegativeButton("Close", null)
-                .show();
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            status.setText("Rooting your Pixel 9...");
+            ring.start();
+        }));
+        dialog.show();
     }
 
     private class RootRingView extends View {
