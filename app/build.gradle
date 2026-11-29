@@ -13,8 +13,16 @@ android {
     flavorDimensions += 'target'
 
     productFlavors {
-        emulator {\n            dimension 'target'\n            applicationIdSuffix '.emu'\n            versionNameSuffix '-emu'\n        }
-        physical {\n            dimension 'target'\n            applicationIdSuffix '.physical'\n            versionNameSuffix '-physical'\n        }
+        emulator {
+            dimension 'target'
+            applicationIdSuffix '.emu'
+            versionNameSuffix '-emu'
+        }
+        physical {
+            dimension 'target'
+            applicationIdSuffix '.physical'
+            versionNameSuffix '-physical'
+        }
     }
 
     defaultConfig {
