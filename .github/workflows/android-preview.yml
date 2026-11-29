@@ -62,3 +62,34 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+
+  publish-appetize-preview:
+    name: Publish browser-playable Android preview
+    needs: build-debug-apk
+    if: github.event_name != 'pull_request' && vars.APPETIZE_PREVIEW_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built APK
+        uses: actions/download-artifact@v4
+        with:
+          name: kos-phoneos-debug-apk
+          path: dist
+
+      - name: Publish APK to Appetize
+        id: appetize
+        uses: appetizeio/github-action-appetize@v1.1.0
+        with:
+          apiToken: ${{ secrets.APPETIZE_API_TOKEN }}
+          appFile: dist/app-debug.apk
+          platform: android
+          note: kOS PhoneOS automated preview - ${{ github.sha }}
+
+      - name: Add browser preview link to workflow summary
+        env:
+          APPETIZE_PUBLIC_KEY: ${{ steps.appetize.outputs.publicKey }}
+        run: |
+          echo "## kOS PhoneOS browser preview" >> "$GITHUB_STEP_SUMMARY"
+          echo "Open the Android preview in your browser: https://appetize.io/app/$APPETIZE_PUBLIC_KEY" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "This is an app-level prototype, not a flashable Android OS." >> "$GITHUB_STEP_SUMMARY"
