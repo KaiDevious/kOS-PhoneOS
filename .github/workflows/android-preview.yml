@@ -53,16 +53,25 @@ jobs:
         run: gradle --no-daemon :app:lintEmulatorDebug :app:lintPhysicalDebug
 
       - name: Verify APK exists
-        run: |\n          test -s app/build/outputs/apk/emulator/debug/app-emulator-debug.apk\n          test -s app/build/outputs/apk/physical/debug/app-physical-debug.apk
+        run: |
+          test -s app/build/outputs/apk/emulator/debug/app-emulator-debug.apk
+          test -s app/build/outputs/apk/physical/debug/app-physical-debug.apk
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
           name: kos-phoneos-emulator-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/emulator/debug/app-emulator-debug.apk
           if-no-files-found: error
           retention-days: 14
 
+      - name: Upload physical Pixel build
+        uses: actions/upload-artifact@v4
+        with:
+          name: kos-phoneos-physical-apk
+          path: app/build/outputs/apk/physical/debug/app-physical-debug.apk
+          if-no-files-found: error
+          retention-days: 14
 
   publish-appetize-preview:
     name: Publish browser-playable Android preview
