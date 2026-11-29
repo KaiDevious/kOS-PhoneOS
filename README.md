@@ -19,7 +19,7 @@ AOSP is a starting point, not a guarantee of support for every phone. Google Mob
 
 ## Current status
 
-**Pre-alpha / target-selection phase.** No device target, flashable image, or production mobile build is currently claimed.
+**Pre-alpha / hardware qualification phase.** The proposed first reference target is a factory-unlocked Google Pixel 9 (256 GB preferred). It has not been acquired or qualified; no flashable image or production mobile build is currently claimed.
 
 ## Shared foundations
 
@@ -30,7 +30,7 @@ AOSP is a starting point, not a guarantee of support for every phone. Google Mob
 
 ## Open decisions
 
-Reference device, AOSP branch, supported bootloader state, update/recovery strategy, hardware feature support, and Google service strategy must be selected before a device image is promised.
+The Pixel 9 exact SKU, AOSP branch, kernel/device-tree and vendor source availability, update/recovery strategy, hardware feature support, and Google service strategy must pass qualification before a device image is promised.
 
 ## License
 
