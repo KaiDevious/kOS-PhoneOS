@@ -1,0 +1,561 @@
+package dev.kos.phone;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.os.Build;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.Spinner;
+import android.widget.ArrayAdapter;
+import android.animation.ValueAnimator;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.view.animation.LinearInterpolator;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import java.text.DateFormat;
+import java.util.Date;
+
+public class MainActivity extends Activity {
+    private static final String[] THEMES = {"Dark", "Light", "Lamplight", "Liquid Glass"};
+    private int themeIndex = 1;
+    private String page = "Home";
+    private boolean wifiOn = true;
+    private boolean bluetoothOn = true;
+    private boolean doNotDisturb = false;
+    private boolean syncOn = true;
+    private int brightnessLevel = 72;
+    private int volumeLevel = 48;
+    private LinearLayout root;
+    private Palette p;
+
+    private static class Palette {
+        int bg, surface, surfaceAlt, text, muted, accent, accentText, stroke;
+        Palette(int bg, int surface, int surfaceAlt, int text, int muted, int accent, int accentText, int stroke) {
+            this.bg = bg; this.surface = surface; this.surfaceAlt = surfaceAlt;
+            this.text = text; this.muted = muted; this.accent = accent;
+            this.accentText = accentText; this.stroke = stroke;
+        }
+    }
+
+    private Palette palette() {
+        switch (THEMES[themeIndex]) {
+            case "Dark":
+                return new Palette(Color.rgb(13, 17, 27), Color.rgb(25, 32, 47), Color.rgb(34, 44, 63),
+                        Color.rgb(241, 245, 255), Color.rgb(164, 176, 199), Color.rgb(139, 164, 255),
+                        Color.rgb(12, 20, 42), Color.rgb(54, 66, 91));
+            case "Lamplight":
+                return new Palette(Color.rgb(34, 27, 22), Color.rgb(53, 42, 33), Color.rgb(69, 53, 40),
+                        Color.rgb(255, 241, 218), Color.rgb(204, 179, 148), Color.rgb(237, 169, 91),
+                        Color.rgb(48, 31, 16), Color.rgb(100, 76, 55));
+            case "Liquid Glass":
+                return new Palette(Color.rgb(205, 220, 239), Color.argb(218, 250, 253, 255), Color.argb(205, 231, 241, 253),
+                        Color.rgb(24, 39, 61), Color.rgb(87, 106, 132), Color.rgb(73, 119, 205),
+                        Color.WHITE, Color.argb(225, 255, 255, 255));
+            default:
+                // Light mode uses a quiet ash-gray foundation rather than a blue-white canvas.
+                return new Palette(Color.rgb(224, 225, 227), Color.rgb(242, 243, 244), Color.rgb(213, 215, 218),
+                        Color.rgb(35, 38, 43), Color.rgb(104, 108, 115), Color.rgb(76, 103, 163),
+                        Color.WHITE, Color.rgb(199, 201, 205));
+        }
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        render();
+    }
+
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private GradientDrawable shape(int color, int stroke, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        if (stroke != 0) d.setStroke(dp(1), stroke);
+        return d;
+    }
+
+    // Layered translucent surfaces and a fine highlight create a Liquid Glass feel
+    // while remaining compatible with Android 8.0+ and emulator rendering.
+    private GradientDrawable glassShape(int radius) {
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.argb(232, 255, 255, 255), Color.argb(174, 240, 247, 255)});
+        d.setCornerRadius(dp(radius));
+        d.setStroke(dp(1), Color.argb(220, 255, 255, 255));
+        return d;
+    }
+
+    private TextView label(String value, int size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return t;
+    }
+
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private LinearLayout row() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    private void pad(View v, int left, int top, int right, int bottom) {
+        v.setPadding(dp(left), dp(top), dp(right), dp(bottom));
+    }
+
+    private LinearLayout.LayoutParams lp(int width, int height) {
+        return new LinearLayout.LayoutParams(width < 0 ? width : dp(width), height < 0 ? height : dp(height));
+    }
+
+    private void gap(LinearLayout parent, int height) {
+        View v = new View(this);
+        parent.addView(v, lp(1, height));
+    }
+
+    private void card(LinearLayout parent, View child) {
+        boolean glass = "Liquid Glass".equals(THEMES[themeIndex]);
+        child.setBackground(glass ? glassShape(24) : shape(p.surface, p.stroke, 22));
+        child.setElevation(dp(glass ? 7 : 2));
+        pad(child, 16, 15, 16, 15);
+        LinearLayout.LayoutParams params = lp(-1, -2);
+        params.bottomMargin = dp(11);
+        parent.addView(child, params);
+    }
+
+    private void render() {
+        p = palette();
+        Window w = getWindow();
+        if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(true);
+        w.setStatusBarColor(p.bg);
+        w.setNavigationBarColor(p.bg);
+        w.getDecorView().setSystemUiVisibility(themeIndex == 0 ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+
+        root = column();
+        if ("Liquid Glass".equals(THEMES[themeIndex])) {
+            GradientDrawable backdrop = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{Color.rgb(225, 238, 252), Color.rgb(190, 211, 238), Color.rgb(226, 231, 244)});
+            root.setBackground(backdrop);
+        } else {
+            root.setBackgroundColor(p.bg);
+        }
+        pad(root, 18, 10, 18, 8);
+
+        LinearLayout top = row();
+        LinearLayout brand = column();
+        TextView overline = label("KOS EVERYWHERE", 10, p.muted, true);
+        TextView wordmark = label("kOS", 30, p.text, true);
+        brand.addView(overline);
+        brand.addView(wordmark);
+        top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView avatar = label("K", 18, p.accentText, true);
+        avatar.setGravity(Gravity.CENTER);
+        avatar.setBackground(shape(p.accent, 0, 30));
+        top.addView(avatar, lp(44, 44));
+        root.addView(top);
+        gap(root, 18);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        LinearLayout content = column();
+        if ("Home".equals(page)) buildHome(content);
+        else if ("Devices".equals(page)) buildDevices(content);
+        else buildSettings(content);
+        scroll.addView(content);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        LinearLayout nav = row();
+        nav.setBackground("Liquid Glass".equals(THEMES[themeIndex]) ? glassShape(24) : shape(p.surface, p.stroke, 24));
+        nav.setElevation(dp(8));
+        pad(nav, 7, 7, 7, 7);
+        addNav(nav, "⌂", "Home");
+        addNav(nav, "◈", "Devices");
+        addNav(nav, "⚙", "Settings");
+        LinearLayout.LayoutParams navParams = lp(-1, 58);
+        navParams.topMargin = dp(8);
+        root.addView(nav, navParams);
+        setContentView(root);
+    }
+
+    private void buildHome(LinearLayout content) {
+        TextView greeting = label("YOUR PHONE, YOUR SPACE", 11, p.muted, true);
+        content.addView(greeting);
+        TextView heading = label("Good " + timeOfDay() + ".", 28, p.text, true);
+        content.addView(heading);
+        TextView date = label(DateFormat.getDateInstance(DateFormat.FULL).format(new Date()), 13, p.muted, false);
+        content.addView(date);
+        gap(content, 18);
+
+        LinearLayout hero = column();
+        hero.setBackground(shape(p.accent, 0, 24));
+        pad(hero, 19, 19, 19, 19);
+        TextView heroTag = label("KOS PHONEOS  ·  PREVIEW", 10, p.accentText, true);
+        TextView heroTitle = label("A calmer home\nfor everything.", 25, p.accentText, true);
+        TextView heroBody = label("Your kOS experience starts here. Explore the preview and make it yours.", 13, p.accentText, false);
+        hero.addView(heroTag);
+        gap(hero, 7);
+        hero.addView(heroTitle);
+        gap(hero, 7);
+        hero.addView(heroBody);
+        cardless(content, hero);
+        gap(content, 18);
+
+        sectionTitle(content, "Quick controls", "Tap to toggle preview states");
+        LinearLayout controls = row();
+        control(controls, "◉", "Wi-Fi", wifiOn, () -> { wifiOn = !wifiOn; render(); });
+        control(controls, "ᛒ", "Bluetooth", bluetoothOn, () -> { bluetoothOn = !bluetoothOn; render(); });
+        control(controls, "☾", "Focus", doNotDisturb, () -> { doNotDisturb = !doNotDisturb; render(); });
+        content.addView(controls);
+        gap(content, 17);
+
+        sectionTitle(content, "Elevated control", "A quick-access panel for your space");
+        LinearLayout elevated = column();
+        elevated.addView(label("Display & sound", 16, p.text, true));
+        gap(elevated, 10);
+        addPreviewSlider(elevated, "☼   Brightness", brightnessLevel, value -> brightnessLevel = value);
+        gap(elevated, 8);
+        addPreviewSlider(elevated, "♫   Volume", volumeLevel, value -> volumeLevel = value);
+        gap(elevated, 10);
+        elevated.addView(label("Preview controls only — they do not change Android system settings.", 11, p.muted, false));
+        card(content, elevated);
+        gap(content, 7);
+
+        sectionTitle(content, "Your space", "A first look at kOS PhoneOS");
+        LinearLayout info = column();
+        info.addView(label("◈   Connected devices", 15, p.text, true));
+        gap(info, 5);
+        info.addView(label("No devices paired yet. Your devices will appear here.", 13, p.muted, false));
+        card(content, info);
+
+        LinearLayout sync = row();
+        LinearLayout syncText = column();
+        syncText.addView(label("Local sync", 15, p.text, true));
+        syncText.addView(label(syncOn ? "Ready for a future Connect pairing" : "Paused in this preview", 12, p.muted, false));
+        sync.addView(syncText, new LinearLayout.LayoutParams(0, -2, 1));
+        Button syncButton = smallButton(syncOn ? "ON" : "OFF", () -> { syncOn = !syncOn; render(); });
+        sync.addView(syncButton);
+        card(content, sync);
+
+        LinearLayout unlock = column();
+        unlock.addView(label("Unlock kOS", 17, p.text, true));
+        gap(unlock, 5);
+        unlock.addView(label("A more personal PhoneOS experience is on the roadmap.", 12, p.muted, false));
+        gap(unlock, 10);
+        unlock.addView(smallButton("Unlock", () -> showUnlockFlow()));
+        card(content, unlock);
+
+        sectionTitle(content, "Make it yours", "Four official kOS themes");
+        LinearLayout theme = row();
+        TextView current = label(THEMES[themeIndex], 15, p.text, true);
+        theme.addView(current, new LinearLayout.LayoutParams(0, -2, 1));
+        theme.addView(smallButton("Change theme", () -> { themeIndex = (themeIndex + 1) % THEMES.length; render(); }));
+        card(content, theme);
+        TextView note = label("Preview build 0.1.5 · Some controls are visual demos and do not change Android system settings.", 11, p.muted, false);
+        pad(note, 3, 4, 3, 8);
+        content.addView(note);
+    }
+
+    private String timeOfDay() {
+        int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        if (hour < 12) return "morning";
+        if (hour < 18) return "afternoon";
+        return "evening";
+    }
+
+    private void cardless(LinearLayout parent, View child) {
+        LinearLayout.LayoutParams params = lp(-1, -2);
+        parent.addView(child, params);
+    }
+
+    private void sectionTitle(LinearLayout parent, String title, String subtitle) {
+        TextView t = label(title, 18, p.text, true);
+        parent.addView(t);
+        TextView s = label(subtitle, 12, p.muted, false);
+        parent.addView(s);
+        gap(parent, 10);
+    }
+
+    private void control(LinearLayout parent, String glyph, String name, boolean active, Runnable action) {
+        LinearLayout item = column();
+        item.setGravity(Gravity.CENTER);
+        item.setBackground(shape(active ? p.accent : p.surface, active ? 0 : p.stroke, 18));
+        pad(item, 5, 11, 5, 10);
+        TextView icon = label(glyph, 20, active ? p.accentText : p.text, true);
+        icon.setGravity(Gravity.CENTER);
+        TextView text = label(name, 11, active ? p.accentText : p.muted, true);
+        text.setGravity(Gravity.CENTER);
+        item.addView(icon);
+        gap(item, 4);
+        item.addView(text);
+        item.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(78), 1);
+        params.rightMargin = dp(7);
+        parent.addView(item, params);
+    }
+
+    private interface LevelChanged { void onChanged(int value); }
+
+    private void addPreviewSlider(LinearLayout parent, String title, int initial, LevelChanged changed) {
+        TextView caption = label(title + "  ·  " + initial + "%", 13, p.text, true);
+        parent.addView(caption);
+        SeekBar seek = new SeekBar(this);
+        seek.setMax(100);
+        seek.setProgress(initial);
+        seek.setProgressTintList(android.content.res.ColorStateList.valueOf(p.accent));
+        seek.setThumbTintList(android.content.res.ColorStateList.valueOf(p.accent));
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                caption.setText(title + "  ·  " + value + "%");
+                if (fromUser) changed.onChanged(value);
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) { }
+            @Override public void onStopTrackingTouch(SeekBar bar) { }
+        });
+        parent.addView(seek, lp(-1, 34));
+    }
+
+    private Button smallButton(String title, Runnable action) {
+        Button b = new Button(this);
+        b.setText(title);
+        b.setTextSize(11);
+        b.setAllCaps(false);
+        b.setTextColor(p.accentText);
+        b.setBackground(shape(p.accent, 0, 16));
+        b.setPadding(dp(10), 0, dp(10), 0);
+        b.setMinHeight(dp(40));
+        b.setMinimumHeight(dp(40));
+        b.setOnClickListener(v -> action.run());
+        return b;
+    }
+
+    private void buildDevices(LinearLayout content) {
+        content.addView(label("KOS CONNECT", 11, p.muted, true));
+        content.addView(label("Your devices", 28, p.text, true));
+        content.addView(label("Keep your kOS devices in sync, on your terms.", 13, p.muted, false));
+        gap(content, 20);
+
+        LinearLayout card = column();
+        card.addView(label("＋   Pair a device", 18, p.text, true));
+        gap(card, 7);
+        card.addView(label("Device discovery and secure pairing are not connected in this preview yet.", 13, p.muted, false));
+        gap(card, 12);
+        card.addView(smallButton("Pairing preview", () -> showMessage("kOS Connect pairing is planned; no device connection is made in this preview.")));
+        card(content, card);
+
+        LinearLayout status = column();
+        status.addView(label("This phone", 15, p.text, true));
+        status.addView(label("kOS PhoneOS Preview · Android emulator", 12, p.muted, false));
+        status.addView(label("Status: Local preview only", 12, p.muted, false));
+        card(content, status);
+
+        LinearLayout privacy = column();
+        privacy.addView(label("Your data stays yours", 15, p.text, true));
+        gap(privacy, 5);
+        privacy.addView(label("This prototype does not sign in, upload data, or connect to a cloud service. Pairing and sync are not implemented.", 13, p.muted, false));
+        card(content, privacy);
+    }
+
+    private void buildSettings(LinearLayout content) {
+        content.addView(label("PERSONALIZE", 11, p.muted, true));
+        content.addView(label("Settings", 28, p.text, true));
+        content.addView(label("Shape your kOS experience.", 13, p.muted, false));
+        gap(content, 20);
+
+        LinearLayout theme = column();
+        theme.addView(label("Appearance", 16, p.text, true));
+        gap(theme, 5);
+        theme.addView(label("Current theme: " + THEMES[themeIndex], 13, p.muted, false));
+        gap(theme, 10);
+        LinearLayout themes = row();
+        for (String name : THEMES) {
+            Button b = new Button(this);
+            b.setText(name);
+            b.setTextSize(10);
+            b.setAllCaps(false);
+            b.setTextColor(name.equals(THEMES[themeIndex]) ? p.accentText : p.text);
+            b.setBackground(shape(name.equals(THEMES[themeIndex]) ? p.accent : p.surfaceAlt, 0, 13));
+            b.setPadding(dp(4), 0, dp(4), 0);
+            b.setMinHeight(dp(42));
+            b.setOnClickListener(v -> { for (int i = 0; i < THEMES.length; i++) if (THEMES[i].equals(name)) themeIndex = i; render(); });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(42), 1);
+            params.rightMargin = dp(4);
+            themes.addView(b, params);
+        }
+        theme.addView(themes);
+        card(content, theme);
+
+        LinearLayout privacy = column();
+        privacy.addView(label("Privacy & security", 16, p.text, true));
+        gap(privacy, 5);
+        privacy.addView(label("No account, analytics, location, contacts, or cloud sync is used by this prototype.", 13, p.muted, false));
+        card(content, privacy);
+
+        LinearLayout about = column();
+        about.addView(label("About kOS PhoneOS", 16, p.text, true));
+        gap(about, 5);
+        about.addView(label("Version " + BuildConfig.VERSION_NAME + "\\nPackage: " + getPackageName(), 13, p.muted, false));
+        card(content, about);
+
+        LinearLayout updater = column();
+        updater.addView(label("App updates", 16, p.text, true));
+        gap(updater, 5);
+        updater.addView(label("Checks GitHub Releases and only accepts an APK whose package ID exactly matches this installed variant.", 13, p.muted, false));
+        gap(updater, 10);
+        updater.addView(smallButton("Check for updates", () -> UpdateManager.check(this)));
+        card(content, updater);
+    }
+
+    private void addNav(LinearLayout nav, String glyph, String destination) {
+        boolean selected = page.equals(destination);
+        LinearLayout item = column();
+        item.setGravity(Gravity.CENTER);
+        if (selected) item.setBackground("Liquid Glass".equals(THEMES[themeIndex]) ? glassShape(18) : shape(p.surfaceAlt, 0, 18));
+        TextView icon = label(glyph, 18, selected ? p.accent : p.muted, true);
+        icon.setGravity(Gravity.CENTER);
+        TextView title = label(destination, 10, selected ? p.text : p.muted, selected);
+        title.setGravity(Gravity.CENTER);
+        item.addView(icon);
+        item.addView(title);
+        item.setOnClickListener(v -> { page = destination; render(); });
+        nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
+    }
+
+
+    private void showUnlockFlow() {
+        if ("emulator".equals(BuildConfig.FLAVOR)) {
+            showEmulatorRootDemo();
+        } else {
+            showPhysicalDeviceSetup();
+        }
+    }
+
+    private void showEmulatorRootDemo() {
+        LinearLayout panel = column();
+        panel.setGravity(Gravity.CENTER);
+        TextView title = label("kOS Unlock · Emulator", 18, p.text, true);
+        title.setGravity(Gravity.CENTER);
+        panel.addView(title);
+        gap(panel, 16);
+        RootRingView ring = new RootRingView();
+        panel.addView(ring, lp(190, 190));
+        gap(panel, 12);
+        TextView status = label("Tap Start to play the rooting animation.", 13, p.muted, false);
+        status.setGravity(Gravity.CENTER);
+        panel.addView(status);
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setView(panel)
+                .setPositiveButton("Start", null)
+                .setNegativeButton("Close", null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            status.setText("Rooting your Pixel 9...");
+            ring.start();
+        }));
+        dialog.show();
+    }
+
+    private class RootRingView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float angle = 0f;
+        private ValueAnimator animator;
+        RootRingView() { super(MainActivity.this); }
+        void start() {
+            if (animator != null) animator.cancel();
+            animator = ValueAnimator.ofFloat(0f, 360f);
+            animator.setDuration(2200);
+            animator.setRepeatCount(ValueAnimator.INFINITE);
+            animator.setInterpolator(new LinearInterpolator());
+            animator.addUpdateListener(a -> { angle = (float) a.getAnimatedValue(); invalidate(); });
+            animator.start();
+        }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float cx=getWidth()/2f, cy=getHeight()/2f, radius=Math.min(cx,cy)*0.68f;
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(9));
+            paint.setColor(Color.argb(45, Color.red(p.accent), Color.green(p.accent), Color.blue(p.accent))); canvas.drawCircle(cx,cy,radius,paint);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setColor(p.accent);
+            canvas.drawArc(cx-radius,cy-radius,cx+radius,cy+radius,angle,275,false,paint);
+            paint.setStyle(Paint.Style.FILL); paint.setColor(p.text);
+            paint.setTextAlign(Paint.Align.CENTER); paint.setTextSize(dp(13));
+            canvas.drawText("kOS",cx,cy+dp(5),paint);
+        }
+    }
+
+    private void showPhysicalDeviceSetup() {
+        LinearLayout form = column();
+        form.setPadding(dp(8),dp(8),dp(8),dp(4));
+        form.addView(label("Select your Pixel model", 14, p.text, true));
+        Spinner models = new Spinner(this);
+        String[] choices = {"Pixel 9 Pro", "Pixel 9 Pro XL", "Pixel 10 Pro", "Pixel 10 Pro XL"};
+        models.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, choices));
+        form.addView(models);
+        gap(form, 12);
+        form.addView(label("Android build number", 14, p.text, true));
+        EditText build = new EditText(this);
+        build.setSingleLine(true);
+        build.setHint("e.g. BP1A.250505.005");
+        form.addView(build);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Physical Pixel setup")
+                .setView(form)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Continue", (dialog, which) -> {
+                    String buildNumber = build.getText().toString().trim();
+                    if (buildNumber.isEmpty()) {
+                        showMessage("Enter the Android build number before continuing.");
+                        return;
+                    }
+                    confirmPhysicalStep(0, choices[models.getSelectedItemPosition()], buildNumber);
+                }).show();
+    }
+
+    private void confirmPhysicalStep(int step, String model, String buildNumber) {
+        String[] titles = {
+            "Confirmation 1 of 3 · Device",
+            "Confirmation 2 of 3 · Bootloader",
+            "Confirmation 3 of 3 · Data and risk"
+        };
+        String[] messages = {
+            "You selected " + model + " with build " + buildNumber + ". Confirm this is the exact device and build.",
+            "Bootloader unlocking may require OEM unlocking to be enabled and can erase all user data. Confirm you understand.",
+            "Rooting can reduce device security, trip integrity checks, and make the phone unbootable if the wrong image is used. Back up your data and use only files matching this exact build. Continue to the guided manual steps?"
+        };
+        new android.app.AlertDialog.Builder(this)
+            .setTitle(titles[step]).setMessage(messages[step])
+            .setNegativeButton("Cancel", (d,w) -> showMessage("Unlock setup cancelled. No device changes were made."))
+            .setPositiveButton(step == 2 ? "Continue" : "Confirm", (d,w) -> {
+                if (step < 2) confirmPhysicalStep(step+1, model, buildNumber);
+                else showMessage("Device: " + model + "\\nBuild: " + buildNumber +
+                    "\\n\\nNo rooting has been performed. This app cannot unlock or flash a phone by itself. The next step is to obtain the exact factory image for this build, verify it, then use Google's documented fastboot workflow from a computer. Never flash an image from a different build.");
+            }).show();
+    }
+
+    private void showMessage(String message) {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("kOS PhoneOS Preview")
+                .setMessage(message)
+                .setPositiveButton("Got it", (dialog, which) -> dialog.dismiss())
+                .show();
+    }
+}

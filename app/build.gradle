@@ -1,0 +1,70 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'dev.kos.phone'
+    compileSdk 35
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    flavorDimensions += 'target'
+
+    productFlavors {
+        emulator {
+            dimension 'target'
+            applicationIdSuffix '.emu'
+            versionNameSuffix '-emu'
+        }
+        physical {
+            dimension 'target'
+            applicationIdSuffix '.physical'
+            versionNameSuffix '-physical'
+        }
+    }
+
+    defaultConfig {
+        applicationId 'dev.kos.phone'
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName '0.1.5'
+
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    def releaseKeystorePath = System.getenv('KOS_KEYSTORE_PATH')
+    if (releaseKeystorePath) {
+        signingConfigs {
+            release {
+                storeFile file(releaseKeystorePath)
+                storePassword System.getenv('KOS_RELEASE_STORE_PASSWORD')
+                keyAlias System.getenv('KOS_RELEASE_KEY_ALIAS')
+                keyPassword System.getenv('KOS_RELEASE_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            if (releaseKeystorePath) signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.15.0'
+}
