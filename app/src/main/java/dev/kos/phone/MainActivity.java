@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
@@ -122,6 +123,7 @@ public class MainActivity extends Activity {
     private void render() {
         p = palette();
         Window w = getWindow();
+        if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(true);
         w.setStatusBarColor(p.bg);
         w.setNavigationBarColor(p.bg);
         w.getDecorView().setSystemUiVisibility(themeIndex == 0 ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
