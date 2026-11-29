@@ -6,7 +6,7 @@ android {
     namespace 'dev.kos.phone'
     compileSdk 35
 
-    defaultConfig {
+    flavorDimensions += 'target'\n\n    productFlavors {\n        emulator { dimension 'target' }\n        physical { dimension 'target' }\n    }\n\n    defaultConfig {
         applicationId 'dev.kos.phone'
         minSdk 26
         targetSdk 35
