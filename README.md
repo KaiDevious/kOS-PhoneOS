@@ -2,7 +2,7 @@
 
 The mobile operating-system product in the kOS Everywhere ecosystem.
 
-## Current build: interactive Android preview
+## Current build: 0.1.5 interactive Android preview
 
 The repository now contains the first native Android app prototype. It is an **app-level preview**, not a replacement Android operating system or a flashable Pixel image.
 
@@ -10,7 +10,9 @@ The preview includes:
 - kOS home screen and quick-control tiles.
 - Home, Devices, and Settings navigation.
 - The four official themes: Dark, Light, Lamplight, and Liquid Glass.
-- Local-only preview state for Wi-Fi, Bluetooth, Focus, and sync controls.
+- Local-only preview state for Wi-Fi, Bluetooth, Focus, brightness, volume, and sync controls.
+- An elevated quick-control panel and a planned-but-not-yet-available Unlock action.
+- Refined Liquid Glass surfaces with translucent layers, reflective edges, and elevation; Light mode now uses an ash-gray palette.
 - A privacy-first placeholder for future kOS Connect pairing.
 
 The quick-control tiles only change the preview's UI state. They do not change Android's actual Wi-Fi, Bluetooth, or Do Not Disturb settings. Device discovery, pairing, sync, accounts, cloud services, and system-level launcher replacement are not implemented.
