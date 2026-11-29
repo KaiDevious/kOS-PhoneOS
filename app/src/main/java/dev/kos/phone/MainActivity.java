@@ -12,6 +12,7 @@ import android.view.Window;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.text.DateFormat;
@@ -25,6 +26,8 @@ public class MainActivity extends Activity {
     private boolean bluetoothOn = true;
     private boolean doNotDisturb = false;
     private boolean syncOn = true;
+    private int brightnessLevel = 72;
+    private int volumeLevel = 48;
     private LinearLayout root;
     private Palette p;
 
@@ -48,13 +51,14 @@ public class MainActivity extends Activity {
                         Color.rgb(255, 241, 218), Color.rgb(204, 179, 148), Color.rgb(237, 169, 91),
                         Color.rgb(48, 31, 16), Color.rgb(100, 76, 55));
             case "Liquid Glass":
-                return new Palette(Color.rgb(224, 236, 250), Color.rgb(246, 250, 255), Color.rgb(231, 242, 255),
-                        Color.rgb(27, 45, 71), Color.rgb(94, 119, 149), Color.rgb(91, 139, 224),
-                        Color.WHITE, Color.rgb(195, 214, 238));
+                return new Palette(Color.rgb(205, 220, 239), Color.argb(218, 250, 253, 255), Color.argb(205, 231, 241, 253),
+                        Color.rgb(24, 39, 61), Color.rgb(87, 106, 132), Color.rgb(73, 119, 205),
+                        Color.WHITE, Color.argb(225, 255, 255, 255));
             default:
-                return new Palette(Color.rgb(243, 245, 250), Color.WHITE, Color.rgb(232, 237, 247),
-                        Color.rgb(28, 38, 57), Color.rgb(111, 124, 148), Color.rgb(72, 105, 210),
-                        Color.WHITE, Color.rgb(222, 228, 239));
+                // Light mode uses a quiet ash-gray foundation rather than a blue-white canvas.
+                return new Palette(Color.rgb(224, 225, 227), Color.rgb(242, 243, 244), Color.rgb(213, 215, 218),
+                        Color.rgb(35, 38, 43), Color.rgb(104, 108, 115), Color.rgb(76, 103, 163),
+                        Color.WHITE, Color.rgb(199, 201, 205));
         }
     }
 
@@ -73,6 +77,16 @@ public class MainActivity extends Activity {
         d.setColor(color);
         d.setCornerRadius(dp(radius));
         if (stroke != 0) d.setStroke(dp(1), stroke);
+        return d;
+    }
+
+    // Layered translucent surfaces and a fine highlight create a Liquid Glass feel
+    // while remaining compatible with Android 8.0+ and emulator rendering.
+    private GradientDrawable glassShape(int radius) {
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.argb(232, 255, 255, 255), Color.argb(174, 240, 247, 255)});
+        d.setCornerRadius(dp(radius));
+        d.setStroke(dp(1), Color.argb(220, 255, 255, 255));
         return d;
     }
 
@@ -113,7 +127,9 @@ public class MainActivity extends Activity {
     }
 
     private void card(LinearLayout parent, View child) {
-        child.setBackground(shape(p.surface, p.stroke, 22));
+        boolean glass = "Liquid Glass".equals(THEMES[themeIndex]);
+        child.setBackground(glass ? glassShape(24) : shape(p.surface, p.stroke, 22));
+        child.setElevation(dp(glass ? 7 : 2));
         pad(child, 16, 15, 16, 15);
         LinearLayout.LayoutParams params = lp(-1, -2);
         params.bottomMargin = dp(11);
@@ -129,7 +145,13 @@ public class MainActivity extends Activity {
         w.getDecorView().setSystemUiVisibility(themeIndex == 0 ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
 
         root = column();
-        root.setBackgroundColor(p.bg);
+        if ("Liquid Glass".equals(THEMES[themeIndex])) {
+            GradientDrawable backdrop = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{Color.rgb(225, 238, 252), Color.rgb(190, 211, 238), Color.rgb(226, 231, 244)});
+            root.setBackground(backdrop);
+        } else {
+            root.setBackgroundColor(p.bg);
+        }
         pad(root, 18, 10, 18, 8);
 
         LinearLayout top = row();
@@ -156,7 +178,8 @@ public class MainActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout nav = row();
-        nav.setBackground(shape(p.surface, p.stroke, 24));
+        nav.setBackground("Liquid Glass".equals(THEMES[themeIndex]) ? glassShape(24) : shape(p.surface, p.stroke, 24));
+        nav.setElevation(dp(8));
         pad(nav, 7, 7, 7, 7);
         addNav(nav, "⌂", "Home");
         addNav(nav, "◈", "Devices");
@@ -198,6 +221,18 @@ public class MainActivity extends Activity {
         content.addView(controls);
         gap(content, 17);
 
+        sectionTitle(content, "Elevated control", "A quick-access panel for your space");
+        LinearLayout elevated = column();
+        elevated.addView(label("Display & sound", 16, p.text, true));
+        gap(elevated, 10);
+        addPreviewSlider(elevated, "☼   Brightness", brightnessLevel, value -> brightnessLevel = value);
+        gap(elevated, 8);
+        addPreviewSlider(elevated, "♫   Volume", volumeLevel, value -> volumeLevel = value);
+        gap(elevated, 10);
+        elevated.addView(label("Preview controls only — they do not change Android system settings.", 11, p.muted, false));
+        card(content, elevated);
+        gap(content, 7);
+
         sectionTitle(content, "Your space", "A first look at kOS PhoneOS");
         LinearLayout info = column();
         info.addView(label("◈   Connected devices", 15, p.text, true));
@@ -214,13 +249,21 @@ public class MainActivity extends Activity {
         sync.addView(syncButton);
         card(content, sync);
 
+        LinearLayout unlock = column();
+        unlock.addView(label("Unlock kOS", 17, p.text, true));
+        gap(unlock, 5);
+        unlock.addView(label("A more personal PhoneOS experience is on the roadmap.", 12, p.muted, false));
+        gap(unlock, 10);
+        unlock.addView(smallButton("Unlock", () -> showMessage("Unlock is planned for a future kOS PhoneOS update. It is not available yet.")));
+        card(content, unlock);
+
         sectionTitle(content, "Make it yours", "Four official kOS themes");
         LinearLayout theme = row();
         TextView current = label(THEMES[themeIndex], 15, p.text, true);
         theme.addView(current, new LinearLayout.LayoutParams(0, -2, 1));
         theme.addView(smallButton("Change theme", () -> { themeIndex = (themeIndex + 1) % THEMES.length; render(); }));
         card(content, theme);
-        TextView note = label("Preview build 0.1.0 · Some controls are visual demos and do not change Android system settings.", 11, p.muted, false);
+        TextView note = label("Preview build 0.1.5 · Some controls are visual demos and do not change Android system settings.", 11, p.muted, false);
         pad(note, 3, 4, 3, 8);
         content.addView(note);
     }
@@ -261,6 +304,27 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(78), 1);
         params.rightMargin = dp(7);
         parent.addView(item, params);
+    }
+
+    private interface LevelChanged { void onChanged(int value); }
+
+    private void addPreviewSlider(LinearLayout parent, String title, int initial, LevelChanged changed) {
+        TextView caption = label(title + "  ·  " + initial + "%", 13, p.text, true);
+        parent.addView(caption);
+        SeekBar seek = new SeekBar(this);
+        seek.setMax(100);
+        seek.setProgress(initial);
+        seek.setProgressTintList(android.content.res.ColorStateList.valueOf(p.accent));
+        seek.setThumbTintList(android.content.res.ColorStateList.valueOf(p.accent));
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                caption.setText(title + "  ·  " + value + "%");
+                if (fromUser) changed.onChanged(value);
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) { }
+            @Override public void onStopTrackingTouch(SeekBar bar) { }
+        });
+        parent.addView(seek, lp(-1, 34));
     }
 
     private Button smallButton(String title, Runnable action) {
@@ -350,7 +414,7 @@ public class MainActivity extends Activity {
         boolean selected = page.equals(destination);
         LinearLayout item = column();
         item.setGravity(Gravity.CENTER);
-        if (selected) item.setBackground(shape(p.surfaceAlt, 0, 18));
+        if (selected) item.setBackground("Liquid Glass".equals(THEMES[themeIndex]) ? glassShape(18) : shape(p.surfaceAlt, 0, 18));
         TextView icon = label(glyph, 18, selected ? p.accent : p.muted, true);
         icon.setGravity(Gravity.CENTER);
         TextView title = label(destination, 10, selected ? p.text : p.muted, selected);
