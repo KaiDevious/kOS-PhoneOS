@@ -413,8 +413,16 @@ public class MainActivity extends Activity {
         LinearLayout about = column();
         about.addView(label("About kOS PhoneOS", 16, p.text, true));
         gap(about, 5);
-        about.addView(label("Version 0.1.0 · Android prototype\nPackage: dev.kos.phone.debug", 13, p.muted, false));
+        about.addView(label("Version " + BuildConfig.VERSION_NAME + "\\nPackage: " + getPackageName(), 13, p.muted, false));
         card(content, about);
+
+        LinearLayout updater = column();
+        updater.addView(label("App updates", 16, p.text, true));
+        gap(updater, 5);
+        updater.addView(label("Checks GitHub Releases and only accepts an APK whose package ID exactly matches this installed variant.", 13, p.muted, false));
+        gap(updater, 10);
+        updater.addView(smallButton("Check for updates", () -> UpdateManager.check(this)));
+        card(content, updater);
     }
 
     private void addNav(LinearLayout nav, String glyph, String destination) {
