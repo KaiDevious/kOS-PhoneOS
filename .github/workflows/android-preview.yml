@@ -2,7 +2,7 @@ name: Android preview build
 
 on:
   push:
-    branches: [main, feature/platform-foundation, feature/phoneos-0.1.5-liquid-glass]
+    branches: [main, feature/platform-foundation, feature/phoneos-0.1.5-liquid-glass, feature/unlock-emulator-physical]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -73,7 +73,7 @@ jobs:
       - name: Download built APK
         uses: actions/download-artifact@v4
         with:
-          name: kos-phoneos-debug-apk
+          name: kos-phoneos-emulator-apk
           path: dist
 
       - name: Check Appetize token is configured
@@ -90,7 +90,7 @@ jobs:
         uses: appetizeio/github-action-appetize@v1.1.0
         with:
           apiToken: ${{ secrets.APPETIZE_API_TOKEN }}
-          appFile: dist/app-debug.apk
+          appFile: dist/app-emulator-debug.apk
           platform: android
           note: kOS PhoneOS automated preview - ${{ github.sha }}
 
