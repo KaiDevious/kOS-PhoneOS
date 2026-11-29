@@ -2,7 +2,7 @@ name: Android preview build
 
 on:
   push:
-    branches: [main, feature/platform-foundation, feature/phoneos-0.1.5-liquid-glass, feature/unlock-emulator-physical]
+    branches: [main, feature/platform-foundation, feature/phoneos-0.1.5-liquid-glass, feature/unlock-emulator-physical, feature/app-updater]
   pull_request:
     branches: [main]
   workflow_dispatch:
