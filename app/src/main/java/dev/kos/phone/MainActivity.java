@@ -47,25 +47,26 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Color values mirror the four official kOS website themes. Keep these semantic
+    // tokens aligned with kaidevious.github.io/kOS rather than inventing phone-only palettes.
     private Palette palette() {
         switch (THEMES[themeIndex]) {
             case "Dark":
-                return new Palette(Color.rgb(13, 17, 27), Color.rgb(25, 32, 47), Color.rgb(34, 44, 63),
-                        Color.rgb(241, 245, 255), Color.rgb(164, 176, 199), Color.rgb(139, 164, 255),
-                        Color.rgb(12, 20, 42), Color.rgb(54, 66, 91));
+                return new Palette(Color.rgb(4, 5, 7), Color.rgb(9, 12, 17), Color.rgb(13, 17, 24),
+                        Color.rgb(205, 214, 225), Color.rgb(118, 131, 154), Color.rgb(44, 98, 207),
+                        Color.WHITE, Color.rgb(22, 28, 38));
             case "Lamplight":
-                return new Palette(Color.rgb(34, 27, 22), Color.rgb(53, 42, 33), Color.rgb(69, 53, 40),
-                        Color.rgb(255, 241, 218), Color.rgb(204, 179, 148), Color.rgb(237, 169, 91),
-                        Color.rgb(48, 31, 16), Color.rgb(100, 76, 55));
+                return new Palette(Color.rgb(21, 16, 10), Color.rgb(28, 21, 13), Color.rgb(36, 27, 16),
+                        Color.rgb(242, 231, 212), Color.rgb(187, 168, 134), Color.rgb(217, 154, 78),
+                        Color.rgb(21, 16, 10), Color.rgb(56, 41, 26));
             case "Liquid Glass":
-                return new Palette(Color.rgb(205, 220, 239), Color.argb(218, 250, 253, 255), Color.argb(205, 231, 241, 253),
-                        Color.rgb(24, 39, 61), Color.rgb(87, 106, 132), Color.rgb(73, 119, 205),
-                        Color.WHITE, Color.argb(225, 255, 255, 255));
-            default:
-                // Light mode uses a quiet ash-gray foundation rather than a blue-white canvas.
-                return new Palette(Color.rgb(224, 225, 227), Color.rgb(242, 243, 244), Color.rgb(213, 215, 218),
-                        Color.rgb(35, 38, 43), Color.rgb(104, 108, 115), Color.rgb(76, 103, 163),
-                        Color.WHITE, Color.rgb(199, 201, 205));
+                return new Palette(Color.rgb(22, 24, 28), Color.argb(20, 255, 255, 255), Color.argb(36, 255, 255, 255),
+                        Color.rgb(238, 240, 243), Color.rgb(191, 196, 204), Color.rgb(154, 161, 173),
+                        Color.rgb(22, 24, 28), Color.argb(51, 255, 255, 255));
+            default: // Light — the site's intentional ash-gray, dark-surface light theme.
+                return new Palette(Color.rgb(49, 51, 56), Color.rgb(43, 45, 49), Color.rgb(56, 58, 64),
+                        Color.rgb(219, 222, 225), Color.rgb(181, 186, 193), Color.rgb(76, 125, 230),
+                        Color.WHITE, Color.rgb(65, 67, 74));
         }
     }
 
@@ -91,9 +92,17 @@ public class MainActivity extends Activity {
     // while remaining compatible with Android 8.0+ and emulator rendering.
     private GradientDrawable glassShape(int radius) {
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.argb(232, 255, 255, 255), Color.argb(174, 240, 247, 255)});
+                new int[]{Color.argb(38, 255, 255, 255), Color.argb(18, 255, 255, 255)});
         d.setCornerRadius(dp(radius));
-        d.setStroke(dp(1), Color.argb(220, 255, 255, 255));
+        d.setStroke(dp(1), Color.argb(62, 255, 255, 255));
+        return d;
+    }
+
+    private GradientDrawable accentShape(int radius) {
+        int end = "Liquid Glass".equals(THEMES[themeIndex]) ? Color.rgb(58, 63, 71) : p.accent;
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{p.accent, end});
+        d.setCornerRadius(dp(radius));
         return d;
     }
 
@@ -149,12 +158,14 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(true);
         w.setStatusBarColor(p.bg);
         w.setNavigationBarColor(p.bg);
-        w.getDecorView().setSystemUiVisibility(themeIndex == 0 ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        // All four official website themes use dark surfaces with light foregrounds.
+        w.getDecorView().setSystemUiVisibility(0);
 
         root = column();
         if ("Liquid Glass".equals(THEMES[themeIndex])) {
+            // Graphite living-gradient backdrop from the website's Liquid Glass treatment.
             GradientDrawable backdrop = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    new int[]{Color.rgb(225, 238, 252), Color.rgb(190, 211, 238), Color.rgb(226, 231, 244)});
+                    new int[]{Color.rgb(30, 33, 39), Color.rgb(22, 24, 28), Color.rgb(42, 45, 52)});
             root.setBackground(backdrop);
         } else {
             root.setBackgroundColor(p.bg);
@@ -207,7 +218,7 @@ public class MainActivity extends Activity {
         gap(content, 18);
 
         LinearLayout hero = column();
-        hero.setBackground(shape(p.accent, 0, 24));
+        hero.setBackground(accentShape(24));
         pad(hero, 19, 19, 19, 19);
         TextView heroTag = label("KOS PHONEOS  ·  PREVIEW", 10, p.accentText, true);
         TextView heroTitle = label("A calmer home\nfor everything.", 25, p.accentText, true);
@@ -340,7 +351,7 @@ public class MainActivity extends Activity {
         b.setTextSize(11);
         b.setAllCaps(false);
         b.setTextColor(p.accentText);
-        b.setBackground(shape(p.accent, 0, 16));
+        b.setBackground(accentShape(16));
         b.setPadding(dp(10), 0, dp(10), 0);
         b.setMinHeight(dp(40));
         b.setMinimumHeight(dp(40));
@@ -393,7 +404,8 @@ public class MainActivity extends Activity {
             b.setTextSize(10);
             b.setAllCaps(false);
             b.setTextColor(name.equals(THEMES[themeIndex]) ? p.accentText : p.text);
-            b.setBackground(shape(name.equals(THEMES[themeIndex]) ? p.accent : p.surfaceAlt, 0, 13));
+            b.setBackground("Liquid Glass".equals(THEMES[themeIndex]) && name.equals(THEMES[themeIndex])
+                    ? glassShape(13) : shape(name.equals(THEMES[themeIndex]) ? p.accent : p.surfaceAlt, p.stroke, 13));
             b.setPadding(dp(4), 0, dp(4), 0);
             b.setMinHeight(dp(42));
             b.setOnClickListener(v -> { for (int i = 0; i < THEMES.length; i++) if (THEMES[i].equals(name)) themeIndex = i; render(); });
