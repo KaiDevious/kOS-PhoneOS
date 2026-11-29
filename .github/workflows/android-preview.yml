@@ -47,18 +47,18 @@ jobs:
         run: gradle --version
 
       - name: Build debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        run: gradle --no-daemon --stacktrace :app:assembleEmulatorDebug :app:assemblePhysicalDebug
 
       - name: Run Android lint
-        run: gradle --no-daemon :app:lintDebug
+        run: gradle --no-daemon :app:lintEmulatorDebug :app:lintPhysicalDebug
 
       - name: Verify APK exists
-        run: test -s app/build/outputs/apk/debug/app-debug.apk
+        run: |\n          test -s app/build/outputs/apk/emulator/debug/app-emulator-debug.apk\n          test -s app/build/outputs/apk/physical/debug/app-physical-debug.apk
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: kos-phoneos-debug-apk
+          name: kos-phoneos-emulator-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
