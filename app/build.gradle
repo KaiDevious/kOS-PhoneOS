@@ -40,12 +40,25 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    def releaseKeystorePath = System.getenv('KOS_KEYSTORE_PATH')
+    if (releaseKeystorePath) {
+        signingConfigs {
+            release {
+                storeFile file(releaseKeystorePath)
+                storePassword System.getenv('KOS_RELEASE_STORE_PASSWORD')
+                keyAlias System.getenv('KOS_RELEASE_KEY_ALIAS')
+                keyPassword System.getenv('KOS_RELEASE_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix '.debug'
             versionNameSuffix '-debug'
         }
         release {
+            if (releaseKeystorePath) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
