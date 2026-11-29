@@ -16,6 +16,7 @@ import android.widget.ArrayAdapter;
 import android.animation.ValueAnimator;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.BlurMaskFilter;
 import android.view.animation.LinearInterpolator;
 import android.widget.LinearLayout;
 import android.widget.FrameLayout;
@@ -157,13 +158,53 @@ public class MainActivity extends Activity {
     }
 
     private void card(LinearLayout parent, View child) {
-        boolean glass = "Liquid Glass".equals(THEMES[themeIndex]);
-        child.setBackground(glass ? glassShape(24) : shape(p.surface, p.stroke, 22));
-        child.setElevation(dp(glass ? 7 : 2));
+        child.setBackground(shape(Color.argb(150, Color.red(p.surface), Color.green(p.surface), Color.blue(p.surface)), p.stroke, 3));
+        child.setElevation(dp(2));
         pad(child, 16, 15, 16, 15);
         LinearLayout.LayoutParams params = lp(-1, -2);
         params.bottomMargin = dp(11);
         parent.addView(child, params);
+    }
+
+    private LinearLayout metroTile(String title, String subtitle, String glyph, int color, Runnable action) {
+        LinearLayout tile = column();
+        tile.setGravity(Gravity.BOTTOM);
+        tile.setBackground(shape(color, 0, 2));
+        pad(tile, 14, 12, 14, 13);
+        tile.addView(label(glyph, 27, Color.WHITE, false));
+        tile.addView(new View(this), lp(1, 13));
+        tile.addView(label(title, 17, Color.WHITE, true));
+        if (subtitle != null && !subtitle.isEmpty()) tile.addView(label(subtitle, 11, Color.argb(220,255,255,255), false));
+        tile.setOnClickListener(v -> action.run());
+        return tile;
+    }
+
+    private void addTileRow(LinearLayout parent, View left, View right, int height) {
+        LinearLayout tiles = row();
+        LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, dp(height), 1);
+        a.rightMargin = dp(6);
+        LinearLayout.LayoutParams b = new LinearLayout.LayoutParams(0, dp(height), 1);
+        b.leftMargin = dp(6);
+        tiles.addView(left, a);
+        tiles.addView(right, b);
+        LinearLayout.LayoutParams rowParams = lp(-1, height);
+        rowParams.bottomMargin = dp(12);
+        parent.addView(tiles, rowParams);
+    }
+
+    private class AmbientBackdropView extends View {
+        private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        AmbientBackdropView() { super(MainActivity.this); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            canvas.drawColor(p.bg);
+            glow.setColor(Color.argb(65, Color.red(p.accent), Color.green(p.accent), Color.blue(p.accent)));
+            glow.setMaskFilter(new BlurMaskFilter(dp(70), BlurMaskFilter.Blur.NORMAL));
+            canvas.drawCircle(getWidth() * .82f, getHeight() * .18f, dp(95), glow);
+            glow.setColor(Color.argb(35, 127, 189, 242));
+            canvas.drawCircle(getWidth() * .12f, getHeight() * .62f, dp(115), glow);
+            glow.setMaskFilter(null);
+        }
     }
 
     private void render() {
@@ -176,15 +217,8 @@ public class MainActivity extends Activity {
         w.getDecorView().setSystemUiVisibility(0);
 
         root = column();
-        if ("Liquid Glass".equals(THEMES[themeIndex])) {
-            // Graphite living-gradient backdrop from the website's Liquid Glass treatment.
-            GradientDrawable backdrop = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    new int[]{Color.rgb(30, 33, 39), Color.rgb(22, 24, 28), Color.rgb(42, 45, 52)});
-            root.setBackground(backdrop);
-        } else {
-            root.setBackgroundColor(p.bg);
-        }
-        pad(root, 18, 10, 18, 8);
+        root.setBackgroundColor(Color.TRANSPARENT);
+        pad(root, 22, 12, 22, 12);
 
         LinearLayout top = row();
         LinearLayout brand = column();
@@ -218,6 +252,7 @@ public class MainActivity extends Activity {
         navParams.topMargin = dp(8);
         root.addView(nav, navParams);
         FrameLayout stage = new FrameLayout(this);
+        stage.addView(new AmbientBackdropView(), new FrameLayout.LayoutParams(-1, -1));
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
         if ("full".equals(rainMode)) {
             RainOverlayView rain = new RainOverlayView();
@@ -227,81 +262,45 @@ public class MainActivity extends Activity {
     }
 
     private void buildHome(LinearLayout content) {
-        TextView greeting = label("YOUR PHONE, YOUR SPACE", 11, p.muted, true);
-        content.addView(greeting);
-        TextView heading = label("Good " + timeOfDay() + ".", 28, p.text, true);
+        content.addView(label("KOS PHONEOS  /  PREVIEW", 11, p.accent, true));
+        TextView heading = label("Good " + timeOfDay() + ".", 34, p.text, true);
+        heading.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         content.addView(heading);
-        TextView date = label(DateFormat.getDateInstance(DateFormat.FULL).format(new Date()), 13, p.muted, false);
-        content.addView(date);
-        gap(content, 18);
-
-        LinearLayout hero = column();
-        hero.setBackground(accentShape(24));
-        pad(hero, 19, 19, 19, 19);
-        TextView heroTag = label("KOS PHONEOS  ·  PREVIEW", 10, p.accentText, true);
-        TextView heroTitle = label("A calmer home\nfor everything.", 25, p.accentText, true);
-        TextView heroBody = label("Your kOS experience starts here. Explore the preview and make it yours.", 13, p.accentText, false);
-        hero.addView(heroTag);
-        gap(hero, 7);
-        hero.addView(heroTitle);
-        gap(hero, 7);
-        hero.addView(heroBody);
-        cardless(content, hero);
-        gap(content, 18);
-
-        sectionTitle(content, "Quick controls", "Tap to toggle preview states");
-        LinearLayout controls = row();
-        control(controls, "◉", "Wi-Fi", wifiOn, () -> { wifiOn = !wifiOn; render(); });
-        control(controls, "ᛒ", "Bluetooth", bluetoothOn, () -> { bluetoothOn = !bluetoothOn; render(); });
-        control(controls, "☾", "Focus", doNotDisturb, () -> { doNotDisturb = !doNotDisturb; render(); });
-        content.addView(controls);
-        gap(content, 17);
-
-        sectionTitle(content, "Elevated control", "A quick-access panel for your space");
-        LinearLayout elevated = column();
-        elevated.addView(label("Display & sound", 16, p.text, true));
-        gap(elevated, 10);
-        addPreviewSlider(elevated, "☼   Brightness", brightnessLevel, value -> brightnessLevel = value);
-        gap(elevated, 8);
-        addPreviewSlider(elevated, "♫   Volume", volumeLevel, value -> volumeLevel = value);
-        gap(elevated, 10);
-        elevated.addView(label("Preview controls only — they do not change Android system settings.", 11, p.muted, false));
-        card(content, elevated);
-        gap(content, 7);
-
-        sectionTitle(content, "Your space", "A first look at kOS PhoneOS");
-        LinearLayout info = column();
-        info.addView(label("◈   Connected devices", 15, p.text, true));
-        gap(info, 5);
-        info.addView(label("No devices paired yet. Your devices will appear here.", 13, p.muted, false));
-        card(content, info);
-
-        LinearLayout sync = row();
-        LinearLayout syncText = column();
-        syncText.addView(label("Local sync", 15, p.text, true));
-        syncText.addView(label(syncOn ? "Ready for a future Connect pairing" : "Paused in this preview", 12, p.muted, false));
-        sync.addView(syncText, new LinearLayout.LayoutParams(0, -2, 1));
-        Button syncButton = smallButton(syncOn ? "ON" : "OFF", () -> { syncOn = !syncOn; render(); });
-        sync.addView(syncButton);
-        card(content, sync);
-
-        LinearLayout unlock = column();
-        unlock.addView(label("Unlock kOS", 17, p.text, true));
-        gap(unlock, 5);
-        unlock.addView(label("A more personal PhoneOS experience is on the roadmap.", 12, p.muted, false));
-        gap(unlock, 10);
-        unlock.addView(smallButton("Unlock", () -> showUnlockFlow()));
-        card(content, unlock);
-
-        sectionTitle(content, "Make it yours", "Four official kOS themes");
-        LinearLayout theme = row();
-        TextView current = label(THEMES[themeIndex], 15, p.text, true);
-        theme.addView(current, new LinearLayout.LayoutParams(0, -2, 1));
-        theme.addView(smallButton("Change theme", () -> { themeIndex = (themeIndex + 1) % THEMES.length; render(); }));
-        card(content, theme);
-        TextView note = label("Preview build 0.1.5 · Some controls are visual demos and do not change Android system settings.", 11, p.muted, false);
-        pad(note, 3, 4, 3, 8);
-        content.addView(note);
+        content.addView(label(DateFormat.getDateInstance(DateFormat.FULL).format(new Date()), 13, p.muted, false));
+        gap(content, 22);
+        TextView section = label("Start", 21, p.text, true);
+        section.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        content.addView(section);
+        gap(content, 10);
+        addTileRow(content,
+                metroTile("Devices", "Connect your gear", "◈", Color.rgb(0, 120, 215), () -> { page = "Devices"; render(); }),
+                metroTile("Quick settings", "Your controls", "⚙", Color.rgb(105, 85, 160), () -> { page = "Settings"; render(); }), 142);
+        addTileRow(content,
+                metroTile("Wi-Fi", wifiOn ? "Connected preview" : "Turned off", "◉", wifiOn ? Color.rgb(0, 153, 188) : Color.rgb(75, 85, 95), () -> { wifiOn = !wifiOn; render(); }),
+                metroTile("Bluetooth", bluetoothOn ? "On" : "Off", "ᛒ", Color.rgb(0, 99, 177), () -> { bluetoothOn = !bluetoothOn; render(); }), 112);
+        addTileRow(content,
+                metroTile("Focus", doNotDisturb ? "Enabled" : "Quiet your space", "☾", Color.rgb(125, 75, 135), () -> { doNotDisturb = !doNotDisturb; render(); }),
+                metroTile("Unlock", "Explore setup", "⌑", Color.rgb(155, 95, 35), () -> showUnlockFlow()), 112);
+        gap(content, 10);
+        TextView personalize = label("Make it yours", 21, p.text, true);
+        personalize.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        content.addView(personalize);
+        gap(content, 8);
+        LinearLayout appearance = column();
+        appearance.addView(label("COLOR & SHADES", 10, p.accent, true));
+        gap(appearance, 5);
+        appearance.addView(label("Current palette: " + THEMES[themeIndex], 16, p.text, true));
+        gap(appearance, 8);
+        appearance.addView(smallButton("Change colors", () -> { themeIndex = (themeIndex + 1) % THEMES.length; render(); }));
+        card(content, appearance);
+        LinearLayout sliders = column();
+        sliders.addView(label("Display & sound", 16, p.text, true));
+        gap(sliders, 8);
+        addPreviewSlider(sliders, "Brightness", brightnessLevel, value -> brightnessLevel = value);
+        addPreviewSlider(sliders, "Volume", volumeLevel, value -> volumeLevel = value);
+        sliders.addView(label("Preview only — these do not change Android system settings.", 11, p.muted, false));
+        card(content, sliders);
+        content.addView(label("Metro-inspired layout · Theme choices change shades and accent colors, not the layout.", 11, p.muted, false));
     }
 
     private String timeOfDay() {
