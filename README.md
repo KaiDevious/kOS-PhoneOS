@@ -27,7 +27,7 @@ You do not need an Android phone or Android Studio.
 
 Appetize's free plan currently advertises 30 emulator minutes per month; session limits and availability can change. Appetize runs virtual Android devices, not physical phones. Camera, Bluetooth, and NFC hardware are unavailable there, so this preview deliberately does not depend on them.
 
-See [Appetize's Android APK upload instructions](https://docs.appetize.io/platform/app-management/uploading-apps/android) and [plan details](https://appetize.io/pricing).
+See [Appetize's Android APK upload instructions](https://docs.appetize.io/platform/app-management/uploading-apps/android) and [plan details](https://appetize.io/pricing). Use the [preview test checklist](docs/preview-test-checklist.md) to report what works and what needs fixing.
 
 ## Build locally
 
