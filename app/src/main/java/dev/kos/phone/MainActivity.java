@@ -395,7 +395,7 @@ public class MainActivity extends Activity {
             float x = dp(2), baseline = dp(49);
             int top = Color.rgb(127, 189, 242);
             int bottom = p.accent;
-            paint.setShadowLayer(dp(15), 0, 0, Color.argb(115, p.accent));
+            paint.setShadowLayer(dp(15), 0, 0, Color.argb(115, Color.red(p.accent), Color.green(p.accent), Color.blue(p.accent)));
             paint.setShader(new android.graphics.LinearGradient(x, dp(8), x + dp(112), baseline,
                     new int[]{top, p.accent, bottom}, null, android.graphics.Shader.TileMode.CLAMP));
             canvas.drawText(word, x, baseline, paint);
@@ -406,7 +406,7 @@ public class MainActivity extends Activity {
             float dt = last == 0 ? 16 : Math.min(40, now - last);
             last = now;
             float width = paint.measureText(word);
-            if (Math.random() < .48) drops.add(new float[]{x + (float)Math.random() * width, baseline - dp(2), dp(22 + Math.random()*25), dp(5 + Math.random()*8), (float)(.45 + Math.random()*.5)});
+            if (Math.random() < .48) drops.add(new float[]{x + (float)Math.random() * width, baseline - dp(2), dp((float)(22 + Math.random()*25)), dp((float)(5 + Math.random()*8)), (float)(.45 + Math.random()*.5)});
             for (int i = drops.size()-1; i >= 0; i--) {
                 float[] d = drops.get(i);
                 d[1] += dt * .055f;
@@ -428,7 +428,7 @@ public class MainActivity extends Activity {
             super.onDraw(canvas);
             if (!"full".equals(rainMode)) return;
             int w = getWidth(), h = getHeight();
-            for (int i=0; i<Math.max(2, w/18); i++) if (Math.random()<.10) drops.add(new float[]{(float)Math.random()*w, -dp(10), dp(5+Math.random()*13), (float)(.25+Math.random()*.35)});
+            for (int i=0; i<Math.max(2, w/18); i++) if (Math.random()<.10) drops.add(new float[]{(float)Math.random()*w, -dp(10), dp((float)(5+Math.random()*13)), (float)(.25+Math.random()*.35)});
             for (int i=drops.size()-1; i>=0; i--) {
                 float[] d=drops.get(i); d[1]+=d[2];
                 rainPaint.setColor(Color.argb((int)(d[3]*150), 127, 189, 242));
