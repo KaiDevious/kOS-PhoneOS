@@ -21,3 +21,9 @@ Define a threat model for boot integrity, OTA updates, application permissions, 
 ## Initial milestone
 
 Choose one reference device, pin an AOSP branch, reproduce a clean upstream build, document required vendor components, and produce a bootable engineering build before expanding device support.
+
+## Prototype boundary (0.1.0)
+
+The first runnable milestone is a native Android application preview, not an AOSP image. It exercises the kOS home, navigation, theme selection, and local-only interaction model on a stock Android emulator. Preview toggles do not control system radios or device settings. Pairing, cloud sync, privileged system integration, launcher replacement, and device-specific AOSP builds remain future milestones.
+
+The preview uses native Android Views and avoids external runtime libraries. A GitHub Actions workflow builds a debug APK and publishes it as a short-lived workflow artifact for browser-based emulator testing. The artifact is unsigned for release and must not be treated as a production distribution.
