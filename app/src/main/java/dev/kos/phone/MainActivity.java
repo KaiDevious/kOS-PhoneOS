@@ -99,9 +99,19 @@ public class MainActivity extends Activity {
     }
 
     private GradientDrawable accentShape(int radius) {
-        int end = "Liquid Glass".equals(THEMES[themeIndex]) ? Color.rgb(58, 63, 71) : p.accent;
+        int start = p.accent;
+        int end = p.accent;
+        switch (THEMES[themeIndex]) {
+            case "Dark": end = Color.rgb(22, 48, 110); break;
+            case "Light": end = Color.rgb(36, 68, 143); break;
+            case "Lamplight": end = Color.rgb(138, 85, 27); break;
+            case "Liquid Glass":
+                start = Color.rgb(107, 114, 128);
+                end = Color.rgb(58, 63, 71);
+                break;
+        }
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{p.accent, end});
+                new int[]{start, end});
         d.setCornerRadius(dp(radius));
         return d;
     }
