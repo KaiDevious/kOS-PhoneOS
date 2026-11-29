@@ -484,7 +484,7 @@ public class MainActivity extends Activity {
             super.onDraw(canvas);
             float cx=getWidth()/2f, cy=getHeight()/2f, radius=Math.min(cx,cy)*0.68f;
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(9));
-            paint.setColor(Color.argb(45, p.accent)); canvas.drawCircle(cx,cy,radius,paint);
+            paint.setColor(Color.argb(45, Color.red(p.accent), Color.green(p.accent), Color.blue(p.accent))); canvas.drawCircle(cx,cy,radius,paint);
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setColor(p.accent);
             canvas.drawArc(cx-radius,cy-radius,cx+radius,cy+radius,angle,275,false,paint);
