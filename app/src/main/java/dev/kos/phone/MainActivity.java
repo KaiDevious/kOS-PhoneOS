@@ -18,6 +18,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.view.animation.LinearInterpolator;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -28,6 +29,7 @@ import java.util.Date;
 public class MainActivity extends Activity {
     private static final String[] THEMES = {"Dark", "Light", "Lamplight", "Liquid Glass"};
     private int themeIndex = 1;
+    private String rainMode = "logo";
     private String page = "Home";
     private boolean wifiOn = true;
     private boolean bluetoothOn = true;
@@ -73,6 +75,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        android.content.SharedPreferences prefs = getSharedPreferences("kos-phoneos", MODE_PRIVATE);
+        rainMode = prefs.getString("rain_mode", "logo");
         render();
     }
 
@@ -184,10 +188,8 @@ public class MainActivity extends Activity {
 
         LinearLayout top = row();
         LinearLayout brand = column();
-        TextView overline = label("KOS EVERYWHERE", 10, p.muted, true);
-        TextView wordmark = label("kOS", 30, p.text, true);
-        brand.addView(overline);
-        brand.addView(wordmark);
+        LogoRainView wordmark = new LogoRainView();
+        brand.addView(wordmark, lp(170, 76));
         top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
         TextView avatar = label("K", 18, p.accentText, true);
         avatar.setGravity(Gravity.CENTER);
@@ -215,7 +217,13 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams navParams = lp(-1, 58);
         navParams.topMargin = dp(8);
         root.addView(nav, navParams);
-        setContentView(root);
+        FrameLayout stage = new FrameLayout(this);
+        stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        if ("full".equals(rainMode)) {
+            RainOverlayView rain = new RainOverlayView();
+            stage.addView(rain, new FrameLayout.LayoutParams(-1, -1));
+        }
+        setContentView(stage);
     }
 
     private void buildHome(LinearLayout content) {
@@ -369,6 +377,69 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    // kOS website wordmark treatment: Sora-like bold lettering, brand gradient,
+    // cursor-light bloom, and animated rain falling from the letters.
+    private class LogoRainView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final java.util.ArrayList<float[]> drops = new java.util.ArrayList<>();
+        private long last = 0;
+        LogoRainView() { super(MainActivity.this); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float scale = getResources().getDisplayMetrics().scaledDensity;
+            paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            paint.setTextSize(42 * scale);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTextAlign(Paint.Align.LEFT);
+            String word = "kOS";
+            float x = dp(2), baseline = dp(49);
+            int top = Color.rgb(127, 189, 242);
+            int bottom = p.accent;
+            paint.setShadowLayer(dp(15), 0, 0, Color.argb(115, p.accent));
+            paint.setShader(new android.graphics.LinearGradient(x, dp(8), x + dp(112), baseline,
+                    new int[]{top, p.accent, bottom}, null, android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawText(word, x, baseline, paint);
+            paint.clearShadowLayer();
+            paint.setShader(null);
+            if (!"logo".equals(rainMode)) return;
+            long now = System.currentTimeMillis();
+            float dt = last == 0 ? 16 : Math.min(40, now - last);
+            last = now;
+            float width = paint.measureText(word);
+            if (Math.random() < .48) drops.add(new float[]{x + (float)Math.random() * width, baseline - dp(2), dp(22 + Math.random()*25), dp(5 + Math.random()*8), (float)(.45 + Math.random()*.5)});
+            for (int i = drops.size()-1; i >= 0; i--) {
+                float[] d = drops.get(i);
+                d[1] += dt * .055f;
+                paint.setColor(Color.argb((int)(d[4]*210), 127, 189, 242));
+                paint.setStrokeWidth(dp(1));
+                canvas.drawLine(d[0], d[1]-d[3], d[0], d[1], paint);
+                if (d[1] > getHeight()) drops.remove(i);
+            }
+            postInvalidateDelayed(32);
+        }
+    }
+
+    // Optional full-screen rain layer. It is non-interactive and pauses when hidden.
+    private class RainOverlayView extends View {
+        private final Paint rainPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final java.util.ArrayList<float[]> drops = new java.util.ArrayList<>();
+        RainOverlayView() { super(MainActivity.this); setLayerType(View.LAYER_TYPE_SOFTWARE, null); setClickable(false); }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (!"full".equals(rainMode)) return;
+            int w = getWidth(), h = getHeight();
+            for (int i=0; i<Math.max(2, w/18); i++) if (Math.random()<.10) drops.add(new float[]{(float)Math.random()*w, -dp(10), dp(5+Math.random()*13), (float)(.25+Math.random()*.35)});
+            for (int i=drops.size()-1; i>=0; i--) {
+                float[] d=drops.get(i); d[1]+=d[2];
+                rainPaint.setColor(Color.argb((int)(d[3]*150), 127, 189, 242));
+                rainPaint.setStrokeWidth(dp(1));
+                canvas.drawLine(d[0], d[1]-d[2]*2, d[0], d[1], rainPaint);
+                if(d[1]>h) drops.remove(i);
+            }
+            postInvalidateDelayed(32);
+        }
+    }
+
     private void buildDevices(LinearLayout content) {
         content.addView(label("KOS CONNECT", 11, p.muted, true));
         content.addView(label("Your devices", 28, p.text, true));
@@ -425,6 +496,29 @@ public class MainActivity extends Activity {
         }
         theme.addView(themes);
         card(content, theme);
+
+        LinearLayout rain = column();
+        rain.addView(label("Rain effect", 16, p.text, true));
+        gap(rain, 5);
+        rain.addView(label("Website-inspired animated rain from the kOS wordmark, or across the whole screen.", 12, p.muted, false));
+        gap(rain, 10);
+        LinearLayout rainChoices = row();
+        String[] rainNames = {"Off", "Wordmark", "Full screen"};
+        String[] rainModes = {"off", "logo", "full"};
+        for (int i = 0; i < rainNames.length; i++) {
+            final String mode = rainModes[i];
+            Button choice = smallButton(rainNames[i], () -> {
+                rainMode = mode;
+                getSharedPreferences("kos-phoneos", MODE_PRIVATE).edit().putString("rain_mode", mode).apply();
+                render();
+            });
+            if (mode.equals(rainMode)) choice.setText("✓ " + rainNames[i]);
+            LinearLayout.LayoutParams choiceParams = new LinearLayout.LayoutParams(0, dp(42), 1);
+            choiceParams.rightMargin = dp(4);
+            rainChoices.addView(choice, choiceParams);
+        }
+        rain.addView(rainChoices);
+        card(content, rain);
 
         LinearLayout privacy = column();
         privacy.addView(label("Privacy & security", 16, p.text, true));
