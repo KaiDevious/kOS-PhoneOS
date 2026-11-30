@@ -178,23 +178,48 @@ public class MainActivity extends Activity {
     }
 
     private void card(LinearLayout parent, View child) {
-        child.setBackground(shape(p.surface, p.stroke, "Liquid Glass".equals(THEMES[themeIndex]) ? 14 : 3));
-        child.setElevation(dp(2));
+        child.setBackground(shape(p.surface, p.stroke, 16));
         pad(child, 16, 15, 16, 15);
         LinearLayout.LayoutParams params = lp(-1, -2);
-        params.bottomMargin = dp(11);
+        params.bottomMargin = dp(12);
         parent.addView(child, params);
     }
 
-    private LinearLayout metroTile(String title, String subtitle, String glyph, int color, Runnable action) {
+    private void sectionHeading(LinearLayout parent, String title, String action, Runnable onAction) {
+        LinearLayout line = row();
+        TextView heading = label(title, 18, p.text, true);
+        line.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+        if (action != null) {
+            TextView link = label(action, 12, p.accent, true);
+            link.setGravity(Gravity.CENTER);
+            link.setOnClickListener(v -> onAction.run());
+            line.addView(link);
+        }
+        parent.addView(line);
+        gap(parent, 10);
+    }
+
+    private View homeTile(String title, String subtitle, String glyph, Runnable action) {
         LinearLayout tile = column();
-        tile.setGravity(Gravity.BOTTOM);
-        tile.setBackground(shape(color, 0, 2));
-        pad(tile, 14, 12, 14, 13);
-        tile.addView(label(glyph, 27, Color.WHITE, false));
-        tile.addView(new View(this), lp(1, 13));
-        tile.addView(label(title, 17, Color.WHITE, true));
-        if (subtitle != null && !subtitle.isEmpty()) tile.addView(label(subtitle, 11, Color.argb(220,255,255,255), false));
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setBackground(shape(p.surface, p.stroke, 15));
+        pad(tile, 15, 14, 15, 14);
+        LinearLayout top = row();
+        TextView icon = label(glyph, 20, p.accent, true);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(shape(p.surfaceAlt, 0, 11));
+        top.addView(icon, lp(42, 42));
+        View spacer = new View(this);
+        top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
+        TextView arrow = label("↗", 16, p.muted, false);
+        top.addView(arrow);
+        tile.addView(top);
+        gap(tile, 13);
+        tile.addView(label(title, 15, p.text, true));
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView detail = label(subtitle, 11, p.muted, false);
+            tile.addView(detail);
+        }
         tile.setOnClickListener(v -> action.run());
         return tile;
     }
@@ -208,7 +233,7 @@ public class MainActivity extends Activity {
         tiles.addView(left, a);
         tiles.addView(right, b);
         LinearLayout.LayoutParams rowParams = lp(-1, height);
-        rowParams.bottomMargin = dp(12);
+        rowParams.bottomMargin = dp(10);
         parent.addView(tiles, rowParams);
     }
 
@@ -218,10 +243,10 @@ public class MainActivity extends Activity {
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             canvas.drawColor(p.bg);
-            glow.setColor(Color.argb(65, Color.red(p.accent), Color.green(p.accent), Color.blue(p.accent)));
+            glow.setColor(Color.argb(34, Color.red(p.accent), Color.green(p.accent), Color.blue(p.accent)));
             glow.setMaskFilter(new BlurMaskFilter(dp(70), BlurMaskFilter.Blur.NORMAL));
             canvas.drawCircle(getWidth() * .82f, getHeight() * .18f, dp(95), glow);
-            glow.setColor(Color.argb(35, 127, 189, 242));
+            glow.setColor(Color.argb(16, 127, 189, 242));
             canvas.drawCircle(getWidth() * .12f, getHeight() * .62f, dp(115), glow);
             glow.setMaskFilter(null);
         }
@@ -238,19 +263,19 @@ public class MainActivity extends Activity {
 
         root = column();
         root.setBackgroundColor(Color.TRANSPARENT);
-        pad(root, 22, 12, 22, 12);
+        pad(root, 20, 6, 20, 10);
 
         LinearLayout top = row();
-        LinearLayout brand = column();
         LogoRainView wordmark = new LogoRainView();
-        brand.addView(wordmark, lp(170, 76));
-        top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView avatar = label("K", 18, p.accentText, true);
-        avatar.setGravity(Gravity.CENTER);
-        avatar.setBackground(shape(p.accent, 0, 30));
-        top.addView(avatar, lp(44, 44));
+        top.addView(wordmark, lp(112, 54));
+        View spacer = new View(this);
+        top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
+        TextView status = label("PREVIEW", 9, p.muted, true);
+        status.setBackground(shape(p.surface, p.stroke, 20));
+        pad(status, 11, 6, 11, 6);
+        top.addView(status);
         root.addView(top);
-        gap(root, 18);
+        gap(root, 8);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(false);
@@ -263,14 +288,13 @@ public class MainActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout nav = row();
-        nav.setBackground(shape(p.surface, p.stroke, 10));
-        nav.setElevation(dp(8));
-        pad(nav, 7, 7, 7, 7);
+        nav.setBackground(shape(p.surface, p.stroke, 18));
+        pad(nav, 6, 6, 6, 6);
         addNav(nav, "⌂", "Home");
         addNav(nav, "▦", "Apps");
         addNav(nav, "◈", "Devices");
         addNav(nav, "⚙", "Settings");
-        LinearLayout.LayoutParams navParams = lp(-1, 58);
+        LinearLayout.LayoutParams navParams = lp(-1, 62);
         navParams.topMargin = dp(8);
         root.addView(nav, navParams);
         stageRoot = new FrameLayout(this);
@@ -427,49 +451,41 @@ public class MainActivity extends Activity {
     }
 
     private void buildHome(LinearLayout content) {
-        content.addView(label("KOS PHONEOS  /  PREVIEW", 11, p.accent, true));
-        TextView heading = label("Good " + timeOfDay() + ".", 34, p.text, true);
+        content.addView(label("kOS PHONEOS", 10, p.accent, true));
+        TextView heading = label("Good " + timeOfDay() + ".", 32, p.text, false);
         heading.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         content.addView(heading);
-        content.addView(label(DateFormat.getDateInstance(DateFormat.FULL).format(new Date()), 13, p.muted, false));
-        gap(content, 12);
-        addPinnedApps(content);
-        gap(content, 18);
-        TextView section = label("Start", 21, p.text, true);
-        section.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-        content.addView(section);
-        gap(content, 10);
-        addTileRow(content,
-                metroTile("Devices", "Connect your gear", "◈", Color.rgb(0, 120, 215), () -> { page = "Devices"; render(); }),
-                metroTile("Quick settings", "Your controls", "⚙", Color.rgb(105, 85, 160), () -> { page = "Settings"; render(); }), 142);
-        addTileRow(content,
-                metroTile("Wi-Fi", wifiOn ? "Connected preview" : "Turned off", "◉", wifiOn ? Color.rgb(0, 153, 188) : Color.rgb(75, 85, 95), () -> { wifiOn = !wifiOn; render(); }),
-                metroTile("Bluetooth", bluetoothOn ? "On" : "Off", "ᛒ", Color.rgb(0, 99, 177), () -> { bluetoothOn = !bluetoothOn; render(); }), 112);
-        addTileRow(content,
-                metroTile("Focus", doNotDisturb ? "Enabled" : "Quiet your space", "☾", Color.rgb(125, 75, 135), () -> { doNotDisturb = !doNotDisturb; render(); }),
-                metroTile("Unlock", "Explore setup", "⌑", Color.rgb(155, 95, 35), () -> showUnlockFlow()), 112);
-        gap(content, 10);
-        TextView personalize = label("Make it yours", 21, p.text, true);
-        personalize.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-        content.addView(personalize);
-        gap(content, 8);
-        LinearLayout appearance = column();
-        appearance.addView(label("COLOR & SHADES", 10, p.accent, true));
-        gap(appearance, 5);
-        appearance.addView(label("Current palette: " + THEMES[themeIndex], 16, p.text, true));
-        gap(appearance, 8);
-        appearance.addView(smallButton("Change colors", () -> { themeIndex = (themeIndex + 1) % THEMES.length; render(); }));
-        card(content, appearance);
-        LinearLayout sliders = column();
-        sliders.addView(label("Display & sound", 16, p.text, true));
-        gap(sliders, 8);
-        addPreviewSlider(sliders, "Brightness", brightnessLevel, value -> brightnessLevel = value);
-        addPreviewSlider(sliders, "Volume", volumeLevel, value -> volumeLevel = value);
-        sliders.addView(label("Preview only — these do not change Android system settings.", 11, p.muted, false));
-        card(content, sliders);
-        content.addView(label("Metro-inspired layout · Theme choices change shades and accent colors, not the layout.", 11, p.muted, false));
-    }
+        content.addView(label(DateFormat.getDateInstance(DateFormat.FULL).format(new Date()), 12, p.muted, false));
+        gap(content, 24);
 
+        sectionHeading(content, "Favorites", "All apps  →", () -> { page = "Apps"; render(); });
+        LinearLayout favorites = column();
+        addPinnedApps(favorites);
+        LinearLayout favoritesCard = column();
+        favoritesCard.addView(favorites);
+        card(content, favoritesCard);
+        gap(content, 8);
+
+        sectionHeading(content, "Explore", null, null);
+        addTileRow(content,
+                homeTile("All apps", "Find anything", "⌕", () -> { page = "Apps"; render(); }),
+                homeTile("Devices", "Local preview", "◈", () -> { page = "Devices"; render(); }), 116);
+        addTileRow(content,
+                homeTile("Appearance", "Themes and colors", "◐", () -> { page = "Settings"; render(); }),
+                homeTile("Pixel setup", "Guided information", "⌑", () -> showUnlockFlow()), 116);
+
+        gap(content, 8);
+        LinearLayout note = row();
+        View accent = new View(this);
+        accent.setBackground(shape(p.accent, 0, 3));
+        note.addView(accent, lp(3, 42));
+        LinearLayout copy = column();
+        pad(copy, 12, 0, 0, 0);
+        copy.addView(label("A calmer home screen", 13, p.text, true));
+        copy.addView(label("Your apps and essentials, without the clutter.", 11, p.muted, false));
+        note.addView(copy);
+        content.addView(note);
+    }
 
     private void buildApps(LinearLayout content) {
         content.addView(label("YOUR PHONE", 11, p.accent, true));
@@ -483,7 +499,7 @@ public class MainActivity extends Activity {
         search.setHintTextColor(p.muted);
         search.setHint("⌕   Search installed apps");
         search.setPadding(dp(16), 0, dp(16), 0);
-        search.setBackground(shape(p.surfaceAlt, p.stroke, 14));
+        search.setBackground(shape(p.surface, p.stroke, 15));
         content.addView(search, lp(-1, 52));
         gap(content, 14);
         LinearLayout results = column();
@@ -522,7 +538,7 @@ public class MainActivity extends Activity {
                 final String title = String.valueOf(info.loadLabel(getPackageManager()));
                 LinearLayout cell = column();
                 cell.setGravity(Gravity.CENTER);
-                cell.setBackground(shape(p.surface, p.stroke, 12));
+                cell.setBackground(shape(p.surface, p.stroke, 15));
                 android.widget.ImageView icon = new android.widget.ImageView(this);
                 try { icon.setImageDrawable(info.loadIcon(getPackageManager())); } catch (Exception ignored) { }
                 cell.addView(icon, lp(42, 42));
@@ -798,10 +814,10 @@ public class MainActivity extends Activity {
         boolean selected = page.equals(destination);
         LinearLayout item = column();
         item.setGravity(Gravity.CENTER);
-        if (selected) item.setBackground(shape(p.surfaceAlt, p.stroke, 8));
-        TextView icon = label(glyph, 18, selected ? p.accent : p.muted, true);
+        if (selected) item.setBackground(shape(p.surfaceAlt, 0, 12));
+        TextView icon = label(glyph, 17, selected ? p.accent : p.muted, true);
         icon.setGravity(Gravity.CENTER);
-        TextView title = label(destination, 10, selected ? p.text : p.muted, selected);
+        TextView title = label(destination, 9, selected ? p.text : p.muted, selected);
         title.setGravity(Gravity.CENTER);
         item.addView(icon);
         item.addView(title);
