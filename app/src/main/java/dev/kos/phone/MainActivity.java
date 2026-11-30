@@ -555,20 +555,6 @@ public class MainActivity extends Activity {
             paint.clearShadowLayer();
             paint.setShader(null);
             return;
-            long now = System.currentTimeMillis();
-            float dt = last == 0 ? 16 : Math.min(40, now - last);
-            last = now;
-            float width = paint.measureText(word);
-            if (Math.random() < .48) drops.add(new float[]{x + (float)Math.random() * width, baseline - dp(2), dp((float)(22 + Math.random()*25)), dp((float)(5 + Math.random()*8)), (float)(.45 + Math.random()*.5)});
-            for (int i = drops.size()-1; i >= 0; i--) {
-                float[] d = drops.get(i);
-                d[1] += dt * .055f;
-                paint.setColor(Color.argb((int)(d[4]*210), 127, 189, 242));
-                paint.setStrokeWidth(dp(1));
-                canvas.drawLine(d[0], d[1]-d[3], d[0], d[1], paint);
-                if (d[1] > getHeight()) drops.remove(i);
-            }
-            postInvalidateDelayed(32);
         }
     }
 
