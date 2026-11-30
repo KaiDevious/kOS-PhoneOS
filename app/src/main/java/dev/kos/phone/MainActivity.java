@@ -26,13 +26,21 @@ import android.widget.FrameLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.content.pm.ResolveInfo;
 
 import java.text.DateFormat;
+import java.text.Collator;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
 import java.util.Date;
 
 public class MainActivity extends Activity {
     private static final String[] THEMES = {"Dark", "Light", "Lamplight", "Liquid Glass"};
-    private int themeIndex = 1;
+    private int themeIndex = 0;
     private String rainMode = "off";
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private View overlay;
@@ -87,6 +95,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         android.content.SharedPreferences prefs = getSharedPreferences("kos-phoneos", MODE_PRIVATE);
+        themeIndex = Math.max(0, Math.min(THEMES.length - 1, prefs.getInt("theme_index", 0)));
         rainMode = "off";
         render();
         playWebsiteIntro();
@@ -248,6 +257,7 @@ public class MainActivity extends Activity {
         LinearLayout content = column();
         if ("Home".equals(page)) buildHome(content);
         else if ("Devices".equals(page)) buildDevices(content);
+        else if ("Apps".equals(page)) buildApps(content);
         else buildSettings(content);
         scroll.addView(content);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -257,6 +267,7 @@ public class MainActivity extends Activity {
         nav.setElevation(dp(8));
         pad(nav, 7, 7, 7, 7);
         addNav(nav, "⌂", "Home");
+        addNav(nav, "▦", "Apps");
         addNav(nav, "◈", "Devices");
         addNav(nav, "⚙", "Settings");
         LinearLayout.LayoutParams navParams = lp(-1, 58);
@@ -627,7 +638,7 @@ public class MainActivity extends Activity {
             b.setBackground(shape(name.equals(THEMES[themeIndex]) ? p.accent : p.surfaceAlt, p.stroke, 8));
             b.setPadding(dp(4), 0, dp(4), 0);
             b.setMinHeight(dp(42));
-            b.setOnClickListener(v -> { for (int i = 0; i < THEMES.length; i++) if (THEMES[i].equals(name)) themeIndex = i; render(); });
+            b.setOnClickListener(v -> { for (int i = 0; i < THEMES.length; i++) if (THEMES[i].equals(name)) themeIndex = i; getSharedPreferences("kos-phoneos", MODE_PRIVATE).edit().putInt("theme_index", themeIndex).apply(); render(); });
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(42), 1);
             params.rightMargin = dp(4);
             themes.addView(b, params);
