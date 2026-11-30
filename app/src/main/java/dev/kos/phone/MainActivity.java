@@ -5,6 +5,9 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.MotionEvent;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
@@ -16,8 +19,10 @@ import android.widget.ArrayAdapter;
 import android.animation.ValueAnimator;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.BlurMaskFilter;
 import android.view.animation.LinearInterpolator;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -28,6 +33,13 @@ import java.util.Date;
 public class MainActivity extends Activity {
     private static final String[] THEMES = {"Dark", "Light", "Lamplight", "Liquid Glass"};
     private int themeIndex = 1;
+    private String rainMode = "off";
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private View overlay;
+    private boolean introComplete = false;
+    private boolean standbyVisible = false;
+    private float touchStartY = 0f;
+    private final Runnable standbyTimeout = () -> { if (introComplete && !standbyVisible) showStandby(); };
     private String page = "Home";
     private boolean wifiOn = true;
     private boolean bluetoothOn = true;
@@ -36,6 +48,7 @@ public class MainActivity extends Activity {
     private int brightnessLevel = 72;
     private int volumeLevel = 48;
     private LinearLayout root;
+    private FrameLayout stageRoot;
     private Palette p;
 
     private static class Palette {
@@ -47,32 +60,36 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Color values mirror the four official kOS website themes. Keep these semantic
+    // tokens aligned with kaidevious.github.io/kOS rather than inventing phone-only palettes.
     private Palette palette() {
         switch (THEMES[themeIndex]) {
             case "Dark":
-                return new Palette(Color.rgb(13, 17, 27), Color.rgb(25, 32, 47), Color.rgb(34, 44, 63),
-                        Color.rgb(241, 245, 255), Color.rgb(164, 176, 199), Color.rgb(139, 164, 255),
-                        Color.rgb(12, 20, 42), Color.rgb(54, 66, 91));
+                return new Palette(Color.rgb(4, 5, 7), Color.rgb(9, 12, 17), Color.rgb(13, 17, 24),
+                        Color.rgb(205, 214, 225), Color.rgb(118, 131, 154), Color.rgb(44, 98, 207),
+                        Color.WHITE, Color.rgb(22, 28, 38));
             case "Lamplight":
-                return new Palette(Color.rgb(34, 27, 22), Color.rgb(53, 42, 33), Color.rgb(69, 53, 40),
-                        Color.rgb(255, 241, 218), Color.rgb(204, 179, 148), Color.rgb(237, 169, 91),
-                        Color.rgb(48, 31, 16), Color.rgb(100, 76, 55));
+                return new Palette(Color.rgb(21, 16, 10), Color.rgb(28, 21, 13), Color.rgb(36, 27, 16),
+                        Color.rgb(242, 231, 212), Color.rgb(187, 168, 134), Color.rgb(217, 154, 78),
+                        Color.rgb(21, 16, 10), Color.rgb(56, 41, 26));
             case "Liquid Glass":
-                return new Palette(Color.rgb(205, 220, 239), Color.argb(218, 250, 253, 255), Color.argb(205, 231, 241, 253),
-                        Color.rgb(24, 39, 61), Color.rgb(87, 106, 132), Color.rgb(73, 119, 205),
-                        Color.WHITE, Color.argb(225, 255, 255, 255));
-            default:
-                // Light mode uses a quiet ash-gray foundation rather than a blue-white canvas.
-                return new Palette(Color.rgb(224, 225, 227), Color.rgb(242, 243, 244), Color.rgb(213, 215, 218),
-                        Color.rgb(35, 38, 43), Color.rgb(104, 108, 115), Color.rgb(76, 103, 163),
-                        Color.WHITE, Color.rgb(199, 201, 205));
+                return new Palette(Color.rgb(25, 28, 34), Color.rgb(43, 47, 55), Color.rgb(57, 62, 72),
+                        Color.rgb(244, 246, 250), Color.rgb(190, 197, 208), Color.rgb(173, 184, 202),
+                        Color.rgb(25, 28, 34), Color.rgb(92, 101, 116));
+            default: // Light — the site's intentional ash-gray, dark-surface light theme.
+                return new Palette(Color.rgb(49, 51, 56), Color.rgb(43, 45, 49), Color.rgb(56, 58, 64),
+                        Color.rgb(219, 222, 225), Color.rgb(181, 186, 193), Color.rgb(76, 125, 230),
+                        Color.WHITE, Color.rgb(65, 67, 74));
         }
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        android.content.SharedPreferences prefs = getSharedPreferences("kos-phoneos", MODE_PRIVATE);
+        rainMode = "off";
         render();
+        playWebsiteIntro();
     }
 
     private int dp(float value) {
@@ -91,9 +108,27 @@ public class MainActivity extends Activity {
     // while remaining compatible with Android 8.0+ and emulator rendering.
     private GradientDrawable glassShape(int radius) {
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.argb(232, 255, 255, 255), Color.argb(174, 240, 247, 255)});
+                new int[]{Color.argb(38, 255, 255, 255), Color.argb(18, 255, 255, 255)});
         d.setCornerRadius(dp(radius));
-        d.setStroke(dp(1), Color.argb(220, 255, 255, 255));
+        d.setStroke(dp(1), Color.argb(62, 255, 255, 255));
+        return d;
+    }
+
+    private GradientDrawable accentShape(int radius) {
+        int start = p.accent;
+        int end = p.accent;
+        switch (THEMES[themeIndex]) {
+            case "Dark": end = Color.rgb(22, 48, 110); break;
+            case "Light": end = Color.rgb(36, 68, 143); break;
+            case "Lamplight": end = Color.rgb(138, 85, 27); break;
+            case "Liquid Glass":
+                start = Color.rgb(107, 114, 128);
+                end = Color.rgb(58, 63, 71);
+                break;
+        }
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{start, end});
+        d.setCornerRadius(dp(radius));
         return d;
     }
 
@@ -134,13 +169,53 @@ public class MainActivity extends Activity {
     }
 
     private void card(LinearLayout parent, View child) {
-        boolean glass = "Liquid Glass".equals(THEMES[themeIndex]);
-        child.setBackground(glass ? glassShape(24) : shape(p.surface, p.stroke, 22));
-        child.setElevation(dp(glass ? 7 : 2));
+        child.setBackground(shape(p.surface, p.stroke, "Liquid Glass".equals(THEMES[themeIndex]) ? 14 : 3));
+        child.setElevation(dp(2));
         pad(child, 16, 15, 16, 15);
         LinearLayout.LayoutParams params = lp(-1, -2);
         params.bottomMargin = dp(11);
         parent.addView(child, params);
+    }
+
+    private LinearLayout metroTile(String title, String subtitle, String glyph, int color, Runnable action) {
+        LinearLayout tile = column();
+        tile.setGravity(Gravity.BOTTOM);
+        tile.setBackground(shape(color, 0, 2));
+        pad(tile, 14, 12, 14, 13);
+        tile.addView(label(glyph, 27, Color.WHITE, false));
+        tile.addView(new View(this), lp(1, 13));
+        tile.addView(label(title, 17, Color.WHITE, true));
+        if (subtitle != null && !subtitle.isEmpty()) tile.addView(label(subtitle, 11, Color.argb(220,255,255,255), false));
+        tile.setOnClickListener(v -> action.run());
+        return tile;
+    }
+
+    private void addTileRow(LinearLayout parent, View left, View right, int height) {
+        LinearLayout tiles = row();
+        LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, dp(height), 1);
+        a.rightMargin = dp(6);
+        LinearLayout.LayoutParams b = new LinearLayout.LayoutParams(0, dp(height), 1);
+        b.leftMargin = dp(6);
+        tiles.addView(left, a);
+        tiles.addView(right, b);
+        LinearLayout.LayoutParams rowParams = lp(-1, height);
+        rowParams.bottomMargin = dp(12);
+        parent.addView(tiles, rowParams);
+    }
+
+    private class AmbientBackdropView extends View {
+        private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        AmbientBackdropView() { super(MainActivity.this); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            canvas.drawColor(p.bg);
+            glow.setColor(Color.argb(65, Color.red(p.accent), Color.green(p.accent), Color.blue(p.accent)));
+            glow.setMaskFilter(new BlurMaskFilter(dp(70), BlurMaskFilter.Blur.NORMAL));
+            canvas.drawCircle(getWidth() * .82f, getHeight() * .18f, dp(95), glow);
+            glow.setColor(Color.argb(35, 127, 189, 242));
+            canvas.drawCircle(getWidth() * .12f, getHeight() * .62f, dp(115), glow);
+            glow.setMaskFilter(null);
+        }
     }
 
     private void render() {
@@ -149,24 +224,17 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(true);
         w.setStatusBarColor(p.bg);
         w.setNavigationBarColor(p.bg);
-        w.getDecorView().setSystemUiVisibility(themeIndex == 0 ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        // All four official website themes use dark surfaces with light foregrounds.
+        w.getDecorView().setSystemUiVisibility(0);
 
         root = column();
-        if ("Liquid Glass".equals(THEMES[themeIndex])) {
-            GradientDrawable backdrop = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    new int[]{Color.rgb(225, 238, 252), Color.rgb(190, 211, 238), Color.rgb(226, 231, 244)});
-            root.setBackground(backdrop);
-        } else {
-            root.setBackgroundColor(p.bg);
-        }
-        pad(root, 18, 10, 18, 8);
+        root.setBackgroundColor(Color.TRANSPARENT);
+        pad(root, 22, 12, 22, 12);
 
         LinearLayout top = row();
         LinearLayout brand = column();
-        TextView overline = label("KOS EVERYWHERE", 10, p.muted, true);
-        TextView wordmark = label("kOS", 30, p.text, true);
-        brand.addView(overline);
-        brand.addView(wordmark);
+        LogoRainView wordmark = new LogoRainView();
+        brand.addView(wordmark, lp(170, 76));
         top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
         TextView avatar = label("K", 18, p.accentText, true);
         avatar.setGravity(Gravity.CENTER);
@@ -185,7 +253,7 @@ public class MainActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout nav = row();
-        nav.setBackground("Liquid Glass".equals(THEMES[themeIndex]) ? glassShape(24) : shape(p.surface, p.stroke, 24));
+        nav.setBackground(shape(p.surface, p.stroke, 10));
         nav.setElevation(dp(8));
         pad(nav, 7, 7, 7, 7);
         addNav(nav, "⌂", "Home");
@@ -194,85 +262,199 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams navParams = lp(-1, 58);
         navParams.topMargin = dp(8);
         root.addView(nav, navParams);
-        setContentView(root);
+        stageRoot = new FrameLayout(this);
+        stageRoot.addView(new AmbientBackdropView(), new FrameLayout.LayoutParams(-1, -1));
+        stageRoot.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(stageRoot);
+        stageRoot.setOnTouchListener((v, event) -> {
+            if (standbyVisible && event.getAction() == MotionEvent.ACTION_UP) {
+                float dy = event.getY() - touchStartY;
+                if (Math.abs(dy) > dp(28)) revealLauncher();
+                return true;
+            }
+            if (event.getAction() == MotionEvent.ACTION_DOWN) touchStartY = event.getY();
+            return false;
+        });
+        if (introComplete && standbyVisible) { standbyVisible = false; showStandby(); }
+        else if (introComplete) resetStandbyTimer();
+    }
+
+    private void playWebsiteIntro() {
+        LinearLayout boot = column();
+        boot.setBackgroundColor(Color.rgb(0, 0, 0));
+        pad(boot, 22, 26, 22, 22);
+        TextView log = label("", 12, Color.rgb(201, 212, 224), false);
+        log.setTypeface(Typeface.MONOSPACE);
+        log.setGravity(Gravity.TOP);
+        boot.addView(log, new LinearLayout.LayoutParams(-1, 0, 1));
+        View track = new View(this);
+        track.setBackground(shape(Color.rgb(22, 28, 38), 0, 3));
+        boot.addView(track, lp(-1, 3));
+        TextView hint = label("tap to skip", 11, Color.rgb(92, 104, 120), false);
+        boot.addView(hint);
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(boot, new FrameLayout.LayoutParams(-1, -1));
+        overlay = frame;
+        stageRoot.addView(frame, new FrameLayout.LayoutParams(-1, -1));
+        String[] lines = {
+            "kOS 1.0 LTS (Kali rolling) — tty1",
+            "",
+            "[    0.000000] Linux version 6.x-kos (builder@kos) #1 SMP PREEMPT_DYNAMIC",
+            "[    0.004211] Command line: BOOT_IMAGE=/vmlinuz root=UUID=kOS ro quiet splash",
+            "[    0.118900] Memory: 8129M available",
+            "[    0.240133] Detected CPU: Intel(R) Core(TM) — 6 cores",
+            "[  OK  ] Started Load Kernel Modules",
+            "[  OK  ] Mounted /boot",
+            "[  OK  ] Mounted /home",
+            "[  OK  ] Reached target Local File Systems",
+            "[  OK  ] Started udev Kernel Device Manager",
+            "[  OK  ] Started Network Manager",
+            "         bringing up eth0 ........ done",
+            "[  OK  ] Reached target Network",
+            "[  OK  ] Started D-Bus System Message Bus",
+            "[  OK  ] Started PulseAudio sound server (no beeps)",
+            "[  OK  ] Started Bluetooth service",
+            "[  OK  ] Started Wine (Windows app layer)",
+            "[  OK  ] Started Apple file support (HEIC, HFS+)",
+            "[  OK  ] Started Login Service",
+            "[  OK  ] Started kOS notifier",
+            "         checking for broadcasts ...... ok",
+            "[  OK  ] Started Permit User Sessions",
+            "[ WAIT ] Waiting for Plymouth splash to finish ...",
+            "[  OK  ] Stopped Plymouth boot screen",
+            "[  OK  ] Started SDDM display manager",
+            "[  OK  ] Reached target Graphical Interface",
+            "",
+            "Starting KDE Plasma desktop ...",
+            "         loading theme ......... done",
+            "         mounting /home/you ... done",
+            "         fetching message of the day ...",
+            "",
+            "welcome to kOS."
+        };
+        final int[] index = {0};
+        final Runnable[] step = new Runnable[1];
+        step[0] = () -> {
+            if (overlay == null || introComplete) return;
+            if (index[0] < lines.length) {
+                log.append((index[0] == 0 ? "" : "\\n") + lines[index[0]]);
+                index[0]++;
+                uiHandler.postDelayed(step[0], index[0] < 6 ? 65 : (index[0] == 24 ? 850 : 125));
+            } else finishWebsiteIntro();
+        };
+        frame.setOnClickListener(v -> finishWebsiteIntro());
+        uiHandler.postDelayed(step[0], 180);
+    }
+
+    private void finishWebsiteIntro() {
+        if (introComplete) return;
+        introComplete = true;
+        if (overlay != null && overlay.getParent() instanceof FrameLayout)
+            ((FrameLayout) overlay.getParent()).removeView(overlay);
+        overlay = null;
+        showStandby();
+    }
+
+    private void showStandby() {
+        if (!introComplete || standbyVisible) return;
+        standbyVisible = true;
+        uiHandler.removeCallbacks(standbyTimeout);
+        FrameLayout stage = stageRoot;
+        LinearLayout splash = column();
+        splash.setGravity(Gravity.CENTER);
+        splash.setBackgroundColor(p.bg);
+        TextView logo = label("kOS", 76, p.text, true);
+        logo.setGravity(Gravity.CENTER);
+        logo.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        logo.setShadowLayer(dp(22), 0, 0, p.accent);
+        splash.addView(logo);
+        TextView prompt = label("SCROLL UP OR DOWN TO START", 11, p.muted, true);
+        prompt.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams pp = lp(-1, 42);
+        pp.topMargin = dp(22);
+        splash.addView(prompt, pp);
+        overlay = splash;
+        stage.addView(splash, new FrameLayout.LayoutParams(-1, -1));
+        splash.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_DOWN) { touchStartY = event.getY(); return true; }
+            if (event.getAction() == MotionEvent.ACTION_UP) {
+                if (Math.abs(event.getY() - touchStartY) > dp(28)) revealLauncher();
+                return true;
+            }
+            return true;
+        });
+    }
+
+    private void revealLauncher() {
+        if (!standbyVisible) return;
+        standbyVisible = false;
+        if (overlay != null && overlay.getParent() instanceof FrameLayout)
+            ((FrameLayout) overlay.getParent()).removeView(overlay);
+        overlay = null;
+        resetStandbyTimer();
+    }
+
+    private void resetStandbyTimer() {
+        if (!introComplete || standbyVisible) return;
+        uiHandler.removeCallbacks(standbyTimeout);
+        uiHandler.postDelayed(standbyTimeout, 3 * 60 * 1000L);
+    }
+
+    @Override public void onUserInteraction() {
+        super.onUserInteraction();
+        resetStandbyTimer();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        uiHandler.removeCallbacks(standbyTimeout);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        resetStandbyTimer();
     }
 
     private void buildHome(LinearLayout content) {
-        TextView greeting = label("YOUR PHONE, YOUR SPACE", 11, p.muted, true);
-        content.addView(greeting);
-        TextView heading = label("Good " + timeOfDay() + ".", 28, p.text, true);
+        content.addView(label("KOS PHONEOS  /  PREVIEW", 11, p.accent, true));
+        TextView heading = label("Good " + timeOfDay() + ".", 34, p.text, true);
+        heading.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         content.addView(heading);
-        TextView date = label(DateFormat.getDateInstance(DateFormat.FULL).format(new Date()), 13, p.muted, false);
-        content.addView(date);
-        gap(content, 18);
-
-        LinearLayout hero = column();
-        hero.setBackground(shape(p.accent, 0, 24));
-        pad(hero, 19, 19, 19, 19);
-        TextView heroTag = label("KOS PHONEOS  ·  PREVIEW", 10, p.accentText, true);
-        TextView heroTitle = label("A calmer home\nfor everything.", 25, p.accentText, true);
-        TextView heroBody = label("Your kOS experience starts here. Explore the preview and make it yours.", 13, p.accentText, false);
-        hero.addView(heroTag);
-        gap(hero, 7);
-        hero.addView(heroTitle);
-        gap(hero, 7);
-        hero.addView(heroBody);
-        cardless(content, hero);
-        gap(content, 18);
-
-        sectionTitle(content, "Quick controls", "Tap to toggle preview states");
-        LinearLayout controls = row();
-        control(controls, "◉", "Wi-Fi", wifiOn, () -> { wifiOn = !wifiOn; render(); });
-        control(controls, "ᛒ", "Bluetooth", bluetoothOn, () -> { bluetoothOn = !bluetoothOn; render(); });
-        control(controls, "☾", "Focus", doNotDisturb, () -> { doNotDisturb = !doNotDisturb; render(); });
-        content.addView(controls);
-        gap(content, 17);
-
-        sectionTitle(content, "Elevated control", "A quick-access panel for your space");
-        LinearLayout elevated = column();
-        elevated.addView(label("Display & sound", 16, p.text, true));
-        gap(elevated, 10);
-        addPreviewSlider(elevated, "☼   Brightness", brightnessLevel, value -> brightnessLevel = value);
-        gap(elevated, 8);
-        addPreviewSlider(elevated, "♫   Volume", volumeLevel, value -> volumeLevel = value);
-        gap(elevated, 10);
-        elevated.addView(label("Preview controls only — they do not change Android system settings.", 11, p.muted, false));
-        card(content, elevated);
-        gap(content, 7);
-
-        sectionTitle(content, "Your space", "A first look at kOS PhoneOS");
-        LinearLayout info = column();
-        info.addView(label("◈   Connected devices", 15, p.text, true));
-        gap(info, 5);
-        info.addView(label("No devices paired yet. Your devices will appear here.", 13, p.muted, false));
-        card(content, info);
-
-        LinearLayout sync = row();
-        LinearLayout syncText = column();
-        syncText.addView(label("Local sync", 15, p.text, true));
-        syncText.addView(label(syncOn ? "Ready for a future Connect pairing" : "Paused in this preview", 12, p.muted, false));
-        sync.addView(syncText, new LinearLayout.LayoutParams(0, -2, 1));
-        Button syncButton = smallButton(syncOn ? "ON" : "OFF", () -> { syncOn = !syncOn; render(); });
-        sync.addView(syncButton);
-        card(content, sync);
-
-        LinearLayout unlock = column();
-        unlock.addView(label("Unlock kOS", 17, p.text, true));
-        gap(unlock, 5);
-        unlock.addView(label("A more personal PhoneOS experience is on the roadmap.", 12, p.muted, false));
-        gap(unlock, 10);
-        unlock.addView(smallButton("Unlock", () -> showUnlockFlow()));
-        card(content, unlock);
-
-        sectionTitle(content, "Make it yours", "Four official kOS themes");
-        LinearLayout theme = row();
-        TextView current = label(THEMES[themeIndex], 15, p.text, true);
-        theme.addView(current, new LinearLayout.LayoutParams(0, -2, 1));
-        theme.addView(smallButton("Change theme", () -> { themeIndex = (themeIndex + 1) % THEMES.length; render(); }));
-        card(content, theme);
-        TextView note = label("Preview build 0.1.5 · Some controls are visual demos and do not change Android system settings.", 11, p.muted, false);
-        pad(note, 3, 4, 3, 8);
-        content.addView(note);
+        content.addView(label(DateFormat.getDateInstance(DateFormat.FULL).format(new Date()), 13, p.muted, false));
+        gap(content, 22);
+        TextView section = label("Start", 21, p.text, true);
+        section.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        content.addView(section);
+        gap(content, 10);
+        addTileRow(content,
+                metroTile("Devices", "Connect your gear", "◈", Color.rgb(0, 120, 215), () -> { page = "Devices"; render(); }),
+                metroTile("Quick settings", "Your controls", "⚙", Color.rgb(105, 85, 160), () -> { page = "Settings"; render(); }), 142);
+        addTileRow(content,
+                metroTile("Wi-Fi", wifiOn ? "Connected preview" : "Turned off", "◉", wifiOn ? Color.rgb(0, 153, 188) : Color.rgb(75, 85, 95), () -> { wifiOn = !wifiOn; render(); }),
+                metroTile("Bluetooth", bluetoothOn ? "On" : "Off", "ᛒ", Color.rgb(0, 99, 177), () -> { bluetoothOn = !bluetoothOn; render(); }), 112);
+        addTileRow(content,
+                metroTile("Focus", doNotDisturb ? "Enabled" : "Quiet your space", "☾", Color.rgb(125, 75, 135), () -> { doNotDisturb = !doNotDisturb; render(); }),
+                metroTile("Unlock", "Explore setup", "⌑", Color.rgb(155, 95, 35), () -> showUnlockFlow()), 112);
+        gap(content, 10);
+        TextView personalize = label("Make it yours", 21, p.text, true);
+        personalize.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        content.addView(personalize);
+        gap(content, 8);
+        LinearLayout appearance = column();
+        appearance.addView(label("COLOR & SHADES", 10, p.accent, true));
+        gap(appearance, 5);
+        appearance.addView(label("Current palette: " + THEMES[themeIndex], 16, p.text, true));
+        gap(appearance, 8);
+        appearance.addView(smallButton("Change colors", () -> { themeIndex = (themeIndex + 1) % THEMES.length; render(); }));
+        card(content, appearance);
+        LinearLayout sliders = column();
+        sliders.addView(label("Display & sound", 16, p.text, true));
+        gap(sliders, 8);
+        addPreviewSlider(sliders, "Brightness", brightnessLevel, value -> brightnessLevel = value);
+        addPreviewSlider(sliders, "Volume", volumeLevel, value -> volumeLevel = value);
+        sliders.addView(label("Preview only — these do not change Android system settings.", 11, p.muted, false));
+        card(content, sliders);
+        content.addView(label("Metro-inspired layout · Theme choices change shades and accent colors, not the layout.", 11, p.muted, false));
     }
 
     private String timeOfDay() {
@@ -340,12 +522,61 @@ public class MainActivity extends Activity {
         b.setTextSize(11);
         b.setAllCaps(false);
         b.setTextColor(p.accentText);
-        b.setBackground(shape(p.accent, 0, 16));
+        b.setBackground(accentShape(16));
         b.setPadding(dp(10), 0, dp(10), 0);
         b.setMinHeight(dp(40));
         b.setMinimumHeight(dp(40));
         b.setOnClickListener(v -> action.run());
         return b;
+    }
+
+    // kOS website wordmark treatment: Sora-like bold lettering, brand gradient,
+    // cursor-light bloom, and animated rain falling from the letters.
+    private class LogoRainView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final java.util.ArrayList<float[]> drops = new java.util.ArrayList<>();
+        private long last = 0;
+        LogoRainView() { super(MainActivity.this); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float scale = getResources().getDisplayMetrics().scaledDensity;
+            paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            paint.setTextSize(42 * scale);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTextAlign(Paint.Align.LEFT);
+            String word = "kOS";
+            float x = dp(2), baseline = dp(49);
+            int top = Color.rgb(127, 189, 242);
+            int bottom = p.accent;
+            paint.setShadowLayer(dp(15), 0, 0, Color.argb(115, Color.red(p.accent), Color.green(p.accent), Color.blue(p.accent)));
+            paint.setShader(new android.graphics.LinearGradient(x, dp(8), x + dp(112), baseline,
+                    new int[]{top, p.accent, bottom}, null, android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawText(word, x, baseline, paint);
+            paint.clearShadowLayer();
+            paint.setShader(null);
+            return;
+        }
+    }
+
+    // Optional full-screen rain layer. It is non-interactive and pauses when hidden.
+    private class RainOverlayView extends View {
+        private final Paint rainPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final java.util.ArrayList<float[]> drops = new java.util.ArrayList<>();
+        RainOverlayView() { super(MainActivity.this); setLayerType(View.LAYER_TYPE_SOFTWARE, null); setClickable(false); }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (!"full".equals(rainMode)) return;
+            int w = getWidth(), h = getHeight();
+            for (int i=0; i<Math.max(2, w/18); i++) if (Math.random()<.10) drops.add(new float[]{(float)Math.random()*w, -dp(10), dp((float)(5+Math.random()*13)), (float)(.25+Math.random()*.35)});
+            for (int i=drops.size()-1; i>=0; i--) {
+                float[] d=drops.get(i); d[1]+=d[2];
+                rainPaint.setColor(Color.argb((int)(d[3]*150), 127, 189, 242));
+                rainPaint.setStrokeWidth(dp(1));
+                canvas.drawLine(d[0], d[1]-d[2]*2, d[0], d[1], rainPaint);
+                if(d[1]>h) drops.remove(i);
+            }
+            postInvalidateDelayed(32);
+        }
     }
 
     private void buildDevices(LinearLayout content) {
@@ -393,7 +624,7 @@ public class MainActivity extends Activity {
             b.setTextSize(10);
             b.setAllCaps(false);
             b.setTextColor(name.equals(THEMES[themeIndex]) ? p.accentText : p.text);
-            b.setBackground(shape(name.equals(THEMES[themeIndex]) ? p.accent : p.surfaceAlt, 0, 13));
+            b.setBackground(shape(name.equals(THEMES[themeIndex]) ? p.accent : p.surfaceAlt, p.stroke, 8));
             b.setPadding(dp(4), 0, dp(4), 0);
             b.setMinHeight(dp(42));
             b.setOnClickListener(v -> { for (int i = 0; i < THEMES.length; i++) if (THEMES[i].equals(name)) themeIndex = i; render(); });
@@ -429,7 +660,7 @@ public class MainActivity extends Activity {
         boolean selected = page.equals(destination);
         LinearLayout item = column();
         item.setGravity(Gravity.CENTER);
-        if (selected) item.setBackground("Liquid Glass".equals(THEMES[themeIndex]) ? glassShape(18) : shape(p.surfaceAlt, 0, 18));
+        if (selected) item.setBackground(shape(p.surfaceAlt, p.stroke, 8));
         TextView icon = label(glyph, 18, selected ? p.accent : p.muted, true);
         icon.setGravity(Gravity.CENTER);
         TextView title = label(destination, 10, selected ? p.text : p.muted, selected);
