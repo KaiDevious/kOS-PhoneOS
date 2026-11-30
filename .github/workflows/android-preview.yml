@@ -2,9 +2,9 @@ name: Android preview build
 
 on:
   push:
-    branches: [main, feature/platform-foundation, feature/phoneos-0.1.5-liquid-glass, feature/unlock-emulator-physical, feature/app-updater, feature/website-theme-parity, feature/community-launcher-upgrade]
+    branches: [main, feature/platform-foundation, feature/phoneos-0.1.5-liquid-glass, feature/unlock-emulator-physical, feature/app-updater, feature/website-theme-parity, feature/community-launcher-upgrade, feature/mail-app]
   pull_request:
-    branches: [main]
+    branches: [main, feature/mail-cloud-integration]
   workflow_dispatch:
 
 permissions:
