@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "kOS-PhoneOS"
 include(":app", ":mail-client")
-project(":mail-client").projectDir = file("mail-client")
+project(":mail-client").projectDir = file("mail-client/mail-client")
