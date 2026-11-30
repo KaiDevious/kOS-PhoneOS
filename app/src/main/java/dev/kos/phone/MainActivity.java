@@ -471,8 +471,11 @@ public class MainActivity extends Activity {
                 homeTile("All apps", "Find anything", "⌕", () -> { page = "Apps"; render(); }),
                 homeTile("Devices", "Local preview", "◈", () -> { page = "Devices"; render(); }), 116);
         addTileRow(content,
-                homeTile("Appearance", "Themes and colors", "◐", () -> { page = "Settings"; render(); }),
-                homeTile("Pixel setup", "Guided information", "⌑", () -> showUnlockFlow()), 116);
+                homeTile("Mail", "Inbox, read, and compose", "✉", () -> startActivity(new android.content.Intent(this, dev.kos.mail.ui.MailActivity.class))),
+                homeTile("Appearance", "Themes and colors", "◐", () -> { page = "Settings"; render(); }), 116);
+        addTileRow(content,
+                homeTile("Pixel setup", "Guided information", "⌑", () -> showUnlockFlow()),
+                homeTile("All apps", "Find installed apps", "⌕", () -> { page = "Apps"; render(); }), 116);
 
         gap(content, 8);
         LinearLayout note = row();
