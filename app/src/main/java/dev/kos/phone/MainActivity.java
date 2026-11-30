@@ -468,6 +468,96 @@ public class MainActivity extends Activity {
         content.addView(label("Metro-inspired layout · Theme choices change shades and accent colors, not the layout.", 11, p.muted, false));
     }
 
+
+    private void buildApps(LinearLayout content) {
+        content.addView(label("YOUR PHONE", 11, p.accent, true));
+        content.addView(label("All apps", 30, p.text, true));
+        content.addView(label("Search, launch, or long-press an app to pin it to Home.", 13, p.muted, false));
+        gap(content, 14);
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextSize(15);
+        search.setTextColor(p.text);
+        search.setHintTextColor(p.muted);
+        search.setHint("⌕   Search installed apps");
+        search.setPadding(dp(16), 0, dp(16), 0);
+        search.setBackground(shape(p.surfaceAlt, p.stroke, 14));
+        content.addView(search, lp(-1, 52));
+        gap(content, 14);
+        LinearLayout results = column();
+        content.addView(results);
+        List<ResolveInfo> apps = new ArrayList<>();
+        android.content.Intent query = new android.content.Intent(android.content.Intent.ACTION_MAIN, null);
+        query.addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+        apps.addAll(getPackageManager().queryIntentActivities(query, 0));
+        Collections.sort(apps, (a, b) -> Collator.getInstance().compare(
+                String.valueOf(a.loadLabel(getPackageManager())), String.valueOf(b.loadLabel(getPackageManager()))));
+        Runnable[] update = new Runnable[1];
+        update[0] = () -> {
+            results.removeAllViews();
+            String term = search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            List<ResolveInfo> filtered = new ArrayList<>();
+            for (ResolveInfo info : apps) {
+                String title = String.valueOf(info.loadLabel(getPackageManager()));
+                if (title.toLowerCase(java.util.Locale.ROOT).contains(term)) filtered.add(info);
+            }
+            if (filtered.isEmpty()) {
+                TextView empty = label("No apps match that search.", 14, p.muted, false);
+                pad(empty, 8, 18, 8, 18);
+                results.addView(empty);
+                return;
+            }
+            LinearLayout gridRow = null;
+            int count = 0;
+            for (ResolveInfo info : filtered) {
+                if (count % 3 == 0) {
+                    gridRow = row();
+                    LinearLayout.LayoutParams rowParams = lp(-1, 112);
+                    rowParams.bottomMargin = dp(7);
+                    results.addView(gridRow, rowParams);
+                }
+                final String packageName = info.activityInfo.packageName;
+                final String title = String.valueOf(info.loadLabel(getPackageManager()));
+                LinearLayout cell = column();
+                cell.setGravity(Gravity.CENTER);
+                cell.setBackground(shape(p.surface, p.stroke, 12));
+                android.widget.ImageView icon = new android.widget.ImageView(this);
+                try { icon.setImageDrawable(info.loadIcon(getPackageManager())); } catch (Exception ignored) { }
+                cell.addView(icon, lp(42, 42));
+                TextView name = label(title, 11, p.text, true);
+                name.setGravity(Gravity.CENTER);
+                name.setMaxLines(2);
+                name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                cell.addView(name, lp(-1, 34));
+                cell.setOnClickListener(v -> {
+                    android.content.Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
+                    if (launch != null) {
+                        try { startActivity(launch); } catch (Exception e) { showMessage("Android could not open " + title + "."); }
+                    } else showMessage(title + " does not expose a launchable activity.");
+                });
+                cell.setOnLongClickListener(v -> {
+                    android.content.SharedPreferences prefs = getSharedPreferences("kos-phoneos", MODE_PRIVATE);
+                    Set<String> pins = new java.util.HashSet<>(prefs.getStringSet("pinned_apps", new java.util.HashSet<>()));
+                    if (pins.contains(packageName)) { pins.remove(packageName); showMessage(title + " unpinned from Home."); }
+                    else { pins.add(packageName); showMessage(title + " pinned to Home."); }
+                    prefs.edit().putStringSet("pinned_apps", pins).apply();
+                    return true;
+                });
+                LinearLayout.LayoutParams cellParams = new LinearLayout.LayoutParams(0, -1, 1);
+                cellParams.leftMargin = dp(3);
+                cellParams.rightMargin = dp(3);
+                gridRow.addView(cell, cellParams);
+                count++;
+            }
+        };
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { update[0].run(); }
+            @Override public void afterTextChanged(Editable s) { }
+        });
+        update[0].run();
+    }
+
     private String timeOfDay() {
         int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
         if (hour < 12) return "morning";
