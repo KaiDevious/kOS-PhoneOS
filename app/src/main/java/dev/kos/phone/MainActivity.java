@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private int brightnessLevel = 72;
     private int volumeLevel = 48;
     private LinearLayout root;
+    private FrameLayout stageRoot;
     private Palette p;
 
     private static class Palette {
@@ -261,11 +262,11 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams navParams = lp(-1, 58);
         navParams.topMargin = dp(8);
         root.addView(nav, navParams);
-        FrameLayout stage = new FrameLayout(this);
-        stage.addView(new AmbientBackdropView(), new FrameLayout.LayoutParams(-1, -1));
-        stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
-        setContentView(stage);
-        stage.setOnTouchListener((v, event) -> {
+        stageRoot = new FrameLayout(this);
+        stageRoot.addView(new AmbientBackdropView(), new FrameLayout.LayoutParams(-1, -1));
+        stageRoot.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(stageRoot);
+        stageRoot.setOnTouchListener((v, event) -> {
             if (standbyVisible && event.getAction() == MotionEvent.ACTION_UP) {
                 float dy = event.getY() - touchStartY;
                 if (Math.abs(dy) > dp(28)) revealLauncher();
@@ -294,8 +295,7 @@ public class MainActivity extends Activity {
         FrameLayout frame = new FrameLayout(this);
         frame.addView(boot, new FrameLayout.LayoutParams(-1, -1));
         overlay = frame;
-        ((FrameLayout) findViewById(android.R.id.content).getChildAt(0)).addView(frame,
-                new FrameLayout.LayoutParams(-1, -1));
+        stageRoot.addView(frame, new FrameLayout.LayoutParams(-1, -1));
         String[] lines = {
             "kOS 1.0 LTS (Kali rolling) — tty1",
             "",
@@ -359,7 +359,7 @@ public class MainActivity extends Activity {
         if (!introComplete || standbyVisible) return;
         standbyVisible = true;
         uiHandler.removeCallbacks(standbyTimeout);
-        FrameLayout stage = (FrameLayout) findViewById(android.R.id.content).getChildAt(0);
+        FrameLayout stage = stageRoot;
         LinearLayout splash = column();
         splash.setGravity(Gravity.CENTER);
         splash.setBackgroundColor(p.bg);
