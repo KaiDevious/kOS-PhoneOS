@@ -5,6 +5,9 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.MotionEvent;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
@@ -30,7 +33,13 @@ import java.util.Date;
 public class MainActivity extends Activity {
     private static final String[] THEMES = {"Dark", "Light", "Lamplight", "Liquid Glass"};
     private int themeIndex = 1;
-    private String rainMode = "logo";
+    private String rainMode = "off";
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private View overlay;
+    private boolean introComplete = false;
+    private boolean standbyVisible = false;
+    private float touchStartY = 0f;
+    private final Runnable standbyTimeout = () -> { if (introComplete && !standbyVisible) showStandby(); };
     private String page = "Home";
     private boolean wifiOn = true;
     private boolean bluetoothOn = true;
@@ -63,9 +72,9 @@ public class MainActivity extends Activity {
                         Color.rgb(242, 231, 212), Color.rgb(187, 168, 134), Color.rgb(217, 154, 78),
                         Color.rgb(21, 16, 10), Color.rgb(56, 41, 26));
             case "Liquid Glass":
-                return new Palette(Color.rgb(22, 24, 28), Color.argb(20, 255, 255, 255), Color.argb(36, 255, 255, 255),
-                        Color.rgb(238, 240, 243), Color.rgb(191, 196, 204), Color.rgb(154, 161, 173),
-                        Color.rgb(22, 24, 28), Color.argb(51, 255, 255, 255));
+                return new Palette(Color.rgb(25, 28, 34), Color.rgb(43, 47, 55), Color.rgb(57, 62, 72),
+                        Color.rgb(244, 246, 250), Color.rgb(190, 197, 208), Color.rgb(173, 184, 202),
+                        Color.rgb(25, 28, 34), Color.rgb(92, 101, 116));
             default: // Light — the site's intentional ash-gray, dark-surface light theme.
                 return new Palette(Color.rgb(49, 51, 56), Color.rgb(43, 45, 49), Color.rgb(56, 58, 64),
                         Color.rgb(219, 222, 225), Color.rgb(181, 186, 193), Color.rgb(76, 125, 230),
@@ -77,8 +86,9 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         android.content.SharedPreferences prefs = getSharedPreferences("kos-phoneos", MODE_PRIVATE);
-        rainMode = prefs.getString("rain_mode", "logo");
+        rainMode = "off";
         render();
+        playWebsiteIntro();
     }
 
     private int dp(float value) {
@@ -158,7 +168,7 @@ public class MainActivity extends Activity {
     }
 
     private void card(LinearLayout parent, View child) {
-        child.setBackground(shape(Color.argb(150, Color.red(p.surface), Color.green(p.surface), Color.blue(p.surface)), p.stroke, 3));
+        child.setBackground(shape(p.surface, p.stroke, "Liquid Glass".equals(THEMES[themeIndex]) ? 14 : 3));
         child.setElevation(dp(2));
         pad(child, 16, 15, 16, 15);
         LinearLayout.LayoutParams params = lp(-1, -2);
@@ -242,7 +252,7 @@ public class MainActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout nav = row();
-        nav.setBackground("Liquid Glass".equals(THEMES[themeIndex]) ? glassShape(24) : shape(p.surface, p.stroke, 24));
+        nav.setBackground(shape(p.surface, p.stroke, 10));
         nav.setElevation(dp(8));
         pad(nav, 7, 7, 7, 7);
         addNav(nav, "⌂", "Home");
@@ -254,11 +264,154 @@ public class MainActivity extends Activity {
         FrameLayout stage = new FrameLayout(this);
         stage.addView(new AmbientBackdropView(), new FrameLayout.LayoutParams(-1, -1));
         stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
-        if ("full".equals(rainMode)) {
-            RainOverlayView rain = new RainOverlayView();
-            stage.addView(rain, new FrameLayout.LayoutParams(-1, -1));
-        }
         setContentView(stage);
+        stage.setOnTouchListener((v, event) -> {
+            if (standbyVisible && event.getAction() == MotionEvent.ACTION_UP) {
+                float dy = event.getY() - touchStartY;
+                if (Math.abs(dy) > dp(28)) revealLauncher();
+                return true;
+            }
+            if (event.getAction() == MotionEvent.ACTION_DOWN) touchStartY = event.getY();
+            return false;
+        });
+        if (introComplete && standbyVisible) showStandby();
+    }
+
+    private void playWebsiteIntro() {
+        LinearLayout boot = column();
+        boot.setBackgroundColor(Color.rgb(0, 0, 0));
+        pad(boot, 22, 26, 22, 22);
+        TextView log = label("", 12, Color.rgb(201, 212, 224), false);
+        log.setTypeface(Typeface.MONOSPACE);
+        log.setGravity(Gravity.TOP);
+        boot.addView(log, new LinearLayout.LayoutParams(-1, 0, 1));
+        View track = new View(this);
+        track.setBackground(shape(Color.rgb(22, 28, 38), 0, 3));
+        boot.addView(track, lp(-1, 3));
+        TextView hint = label("tap to skip", 11, Color.rgb(92, 104, 120), false);
+        boot.addView(hint);
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(boot, new FrameLayout.LayoutParams(-1, -1));
+        overlay = frame;
+        ((FrameLayout) findViewById(android.R.id.content).getChildAt(0)).addView(frame,
+                new FrameLayout.LayoutParams(-1, -1));
+        String[] lines = {
+            "kOS 1.0 LTS (Kali rolling) — tty1",
+            "",
+            "[    0.000000] Linux version 6.x-kos (builder@kos) #1 SMP PREEMPT_DYNAMIC",
+            "[    0.004211] Command line: BOOT_IMAGE=/vmlinuz root=UUID=kOS ro quiet splash",
+            "[    0.118900] Memory: 8129M available",
+            "[    0.240133] Detected CPU: Intel(R) Core(TM) — 6 cores",
+            "[  OK  ] Started Load Kernel Modules",
+            "[  OK  ] Mounted /boot",
+            "[  OK  ] Mounted /home",
+            "[  OK  ] Reached target Local File Systems",
+            "[  OK  ] Started udev Kernel Device Manager",
+            "[  OK  ] Started Network Manager",
+            "         bringing up eth0 ........ done",
+            "[  OK  ] Reached target Network",
+            "[  OK  ] Started D-Bus System Message Bus",
+            "[  OK  ] Started PulseAudio sound server (no beeps)",
+            "[  OK  ] Started Bluetooth service",
+            "[  OK  ] Started Wine (Windows app layer)",
+            "[  OK  ] Started Apple file support (HEIC, HFS+)",
+            "[  OK  ] Started Login Service",
+            "[  OK  ] Started kOS notifier",
+            "         checking for broadcasts ...... ok",
+            "[  OK  ] Started Permit User Sessions",
+            "[ WAIT ] Waiting for Plymouth splash to finish ...",
+            "[  OK  ] Stopped Plymouth boot screen",
+            "[  OK  ] Started SDDM display manager",
+            "[  OK  ] Reached target Graphical Interface",
+            "",
+            "Starting KDE Plasma desktop ...",
+            "         loading theme ......... done",
+            "         mounting /home/you ... done",
+            "         fetching message of the day ...",
+            "",
+            "welcome to kOS."
+        };
+        final int[] index = {0};
+        final Runnable[] step = new Runnable[1];
+        step[0] = () -> {
+            if (overlay == null || introComplete) return;
+            if (index[0] < lines.length) {
+                log.append((index[0] == 0 ? "" : "\\n") + lines[index[0]]);
+                index[0]++;
+                uiHandler.postDelayed(step[0], index[0] < 6 ? 65 : (index[0] == 24 ? 850 : 125));
+            } else finishWebsiteIntro();
+        };
+        frame.setOnClickListener(v -> finishWebsiteIntro());
+        uiHandler.postDelayed(step[0], 180);
+    }
+
+    private void finishWebsiteIntro() {
+        if (introComplete) return;
+        introComplete = true;
+        if (overlay != null && overlay.getParent() instanceof FrameLayout)
+            ((FrameLayout) overlay.getParent()).removeView(overlay);
+        overlay = null;
+        showStandby();
+    }
+
+    private void showStandby() {
+        if (!introComplete || standbyVisible) return;
+        standbyVisible = true;
+        uiHandler.removeCallbacks(standbyTimeout);
+        FrameLayout stage = (FrameLayout) findViewById(android.R.id.content).getChildAt(0);
+        LinearLayout splash = column();
+        splash.setGravity(Gravity.CENTER);
+        splash.setBackgroundColor(p.bg);
+        TextView logo = label("kOS", 76, p.text, true);
+        logo.setGravity(Gravity.CENTER);
+        logo.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        logo.setShadowLayer(dp(22), 0, 0, p.accent);
+        splash.addView(logo);
+        TextView prompt = label("SCROLL UP OR DOWN TO START", 11, p.muted, true);
+        prompt.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams pp = lp(-1, 42);
+        pp.topMargin = dp(22);
+        splash.addView(prompt, pp);
+        overlay = splash;
+        stage.addView(splash, new FrameLayout.LayoutParams(-1, -1));
+        splash.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_DOWN) { touchStartY = event.getY(); return true; }
+            if (event.getAction() == MotionEvent.ACTION_UP) {
+                if (Math.abs(event.getY() - touchStartY) > dp(28)) revealLauncher();
+                return true;
+            }
+            return true;
+        });
+    }
+
+    private void revealLauncher() {
+        if (!standbyVisible) return;
+        standbyVisible = false;
+        if (overlay != null && overlay.getParent() instanceof FrameLayout)
+            ((FrameLayout) overlay.getParent()).removeView(overlay);
+        overlay = null;
+        resetStandbyTimer();
+    }
+
+    private void resetStandbyTimer() {
+        if (!introComplete || standbyVisible) return;
+        uiHandler.removeCallbacks(standbyTimeout);
+        uiHandler.postDelayed(standbyTimeout, 3 * 60 * 1000L);
+    }
+
+    @Override public void onUserInteraction() {
+        super.onUserInteraction();
+        resetStandbyTimer();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        uiHandler.removeCallbacks(standbyTimeout);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        resetStandbyTimer();
     }
 
     private void buildHome(LinearLayout content) {
@@ -400,7 +553,7 @@ public class MainActivity extends Activity {
             canvas.drawText(word, x, baseline, paint);
             paint.clearShadowLayer();
             paint.setShader(null);
-            if (!"logo".equals(rainMode)) return;
+            return;
             long now = System.currentTimeMillis();
             float dt = last == 0 ? 16 : Math.min(40, now - last);
             last = now;
@@ -544,7 +697,7 @@ public class MainActivity extends Activity {
         boolean selected = page.equals(destination);
         LinearLayout item = column();
         item.setGravity(Gravity.CENTER);
-        if (selected) item.setBackground("Liquid Glass".equals(THEMES[themeIndex]) ? glassShape(18) : shape(p.surfaceAlt, 0, 18));
+        if (selected) item.setBackground(shape(p.surfaceAlt, p.stroke, 8));
         TextView icon = label(glyph, 18, selected ? p.accent : p.muted, true);
         icon.setGravity(Gravity.CENTER);
         TextView title = label(destination, 10, selected ? p.text : p.muted, selected);
