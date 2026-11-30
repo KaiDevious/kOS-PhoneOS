@@ -27,6 +27,7 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_file_paths" />
         </provider>
+        <activity android:name="dev.kos.mail.ui.MailActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">
