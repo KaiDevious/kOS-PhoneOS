@@ -432,7 +432,9 @@ public class MainActivity extends Activity {
         heading.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         content.addView(heading);
         content.addView(label(DateFormat.getDateInstance(DateFormat.FULL).format(new Date()), 13, p.muted, false));
-        gap(content, 22);
+        gap(content, 12);
+        addPinnedApps(content);
+        gap(content, 18);
         TextView section = label("Start", 21, p.text, true);
         section.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         content.addView(section);
@@ -556,6 +558,41 @@ public class MainActivity extends Activity {
             @Override public void afterTextChanged(Editable s) { }
         });
         update[0].run();
+    }
+
+    private void addPinnedApps(LinearLayout parent) {
+        Set<String> pins = getSharedPreferences("kos-phoneos", MODE_PRIVATE).getStringSet("pinned_apps", new java.util.HashSet<>());
+        if (pins.isEmpty()) {
+            parent.addView(label("No pinned apps yet. Open All apps and long-press an app to pin it here.", 12, p.muted, false));
+            return;
+        }
+        LinearLayout strip = row();
+        int count = 0;
+        for (String packageName : pins) {
+            if (count >= 4) break;
+            try {
+                String title = String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(packageName, 0)));
+                LinearLayout item = column();
+                item.setGravity(Gravity.CENTER);
+                android.widget.ImageView icon = new android.widget.ImageView(this);
+                icon.setImageDrawable(getPackageManager().getApplicationIcon(packageName));
+                item.addView(icon, lp(38, 38));
+                TextView name = label(title, 10, p.text, true);
+                name.setGravity(Gravity.CENTER);
+                name.setMaxLines(1);
+                name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                item.addView(name, lp(-1, 24));
+                item.setOnClickListener(v -> {
+                    android.content.Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
+                    if (launch != null) startActivity(launch);
+                });
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(76), 1);
+                params.rightMargin = dp(5);
+                strip.addView(item, params);
+                count++;
+            } catch (Exception ignored) { }
+        }
+        parent.addView(strip);
     }
 
     private String timeOfDay() {
