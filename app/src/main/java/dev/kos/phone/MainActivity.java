@@ -274,7 +274,8 @@ public class MainActivity extends Activity {
             if (event.getAction() == MotionEvent.ACTION_DOWN) touchStartY = event.getY();
             return false;
         });
-        if (introComplete && standbyVisible) showStandby();
+        if (introComplete && standbyVisible) { standbyVisible = false; showStandby(); }
+        else if (introComplete) resetStandbyTimer();
     }
 
     private void playWebsiteIntro() {
@@ -637,8 +638,7 @@ public class MainActivity extends Activity {
             b.setTextSize(10);
             b.setAllCaps(false);
             b.setTextColor(name.equals(THEMES[themeIndex]) ? p.accentText : p.text);
-            b.setBackground("Liquid Glass".equals(THEMES[themeIndex]) && name.equals(THEMES[themeIndex])
-                    ? glassShape(13) : shape(name.equals(THEMES[themeIndex]) ? p.accent : p.surfaceAlt, p.stroke, 13));
+            b.setBackground(shape(name.equals(THEMES[themeIndex]) ? p.accent : p.surfaceAlt, p.stroke, 8));
             b.setPadding(dp(4), 0, dp(4), 0);
             b.setMinHeight(dp(42));
             b.setOnClickListener(v -> { for (int i = 0; i < THEMES.length; i++) if (THEMES[i].equals(name)) themeIndex = i; render(); });
@@ -648,29 +648,6 @@ public class MainActivity extends Activity {
         }
         theme.addView(themes);
         card(content, theme);
-
-        LinearLayout rain = column();
-        rain.addView(label("Rain effect", 16, p.text, true));
-        gap(rain, 5);
-        rain.addView(label("Website-inspired animated rain from the kOS wordmark, or across the whole screen.", 12, p.muted, false));
-        gap(rain, 10);
-        LinearLayout rainChoices = row();
-        String[] rainNames = {"Off", "Wordmark", "Full screen"};
-        String[] rainModes = {"off", "logo", "full"};
-        for (int i = 0; i < rainNames.length; i++) {
-            final String mode = rainModes[i];
-            Button choice = smallButton(rainNames[i], () -> {
-                rainMode = mode;
-                getSharedPreferences("kos-phoneos", MODE_PRIVATE).edit().putString("rain_mode", mode).apply();
-                render();
-            });
-            if (mode.equals(rainMode)) choice.setText("✓ " + rainNames[i]);
-            LinearLayout.LayoutParams choiceParams = new LinearLayout.LayoutParams(0, dp(42), 1);
-            choiceParams.rightMargin = dp(4);
-            rainChoices.addView(choice, choiceParams);
-        }
-        rain.addView(rainChoices);
-        card(content, rain);
 
         LinearLayout privacy = column();
         privacy.addView(label("Privacy & security", 16, p.text, true));
