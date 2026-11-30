@@ -51,6 +51,18 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace :app:assembleEmulatorDebug :app:assemblePhysicalDebug
 
+      - name: Report Android signing fingerprints
+        shell: bash
+        run: |
+          gradle --no-daemon :app:signingReport | tee signing-report.txt
+          {
+            echo "## Android signing fingerprints"
+            echo "Use the SHA-1 under the **emulatorDebug** variant for the Appetize EMU APK's Google OAuth Android client."
+            echo '~~~text'
+            cat signing-report.txt
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Run Android lint
         run: gradle --no-daemon :app:lintEmulatorDebug :app:lintPhysicalDebug
 
